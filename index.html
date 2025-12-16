@@ -2,12 +2,27 @@
 <html lang="ja">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+        />
         <title>帳票発行ソフト（パッケージ版）</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <script src="https://unpkg.com/lucide@latest"></script>
 
         <style>
+            /* ===== iOSズーム防止 & ベーススタイル ===== */
+            body {
+                font-family: "Helvetica Neue", Arial,
+                    "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo,
+                    sans-serif;
+            }
+            input,
+            select,
+            textarea {
+                font-size: 16px !important; /* iOSでのズーム防止 */
+            }
+
             /* ===== 印刷設定 ===== */
             @media print {
                 @page {
@@ -34,6 +49,17 @@
                     padding: 0 !important;
                     margin: 0 !important;
                     background: white !important;
+                    transform: none !important; /* 印刷時は拡大縮小なし */
+                    width: auto !important;
+                }
+                /* 印刷時はプレビューコンテナのスクロール等を解除 */
+                #previewContainerWrapper {
+                    overflow: visible !important;
+                    height: auto !important;
+                    background: transparent !important;
+                    padding: 0 !important;
+                    margin: 0 !important;
+                    width: 100% !important;
                 }
 
                 .doc-page {
@@ -72,6 +98,7 @@
                 display: none;
             }
 
+            /* ===== プレビュー・デザイン調整 ===== */
             .double-border {
                 border-bottom: 3px double #374151;
             }
@@ -117,6 +144,7 @@
                 font-weight: bold;
             }
 
+            /* 郵送モードプレビュー */
             .mode-mail-preview .mail-page-container {
                 width: 210mm;
                 height: 296mm;
@@ -129,6 +157,46 @@
             }
             .mode-mail-preview .mail-page-2-header {
                 padding-top: 20mm;
+            }
+
+            /* ===== スマホ用プレビュー調整 (縮小表示) ===== */
+            @media (max-width: 768px) {
+                #previewContainerWrapper {
+                    width: 100vw;
+                    margin-left: -1rem; /* 親のpaddingを相殺 */
+                    margin-right: -1rem;
+                    padding: 20px;
+                    background-color: #52525b; /* 濃いグレー背景で区別 */
+                    overflow-x: auto; /* 横スクロール許可 */
+                    -webkit-overflow-scrolling: touch;
+                }
+
+                #previewView {
+                    /* A4サイズを強制確保しつつ縮小 */
+                    width: 210mm !important;
+                    min-width: 210mm !important;
+                    transform: scale(0.65); /* 65%に縮小 */
+                    transform-origin: top left;
+                    margin-bottom: -35% !important; /* 縮小による余白を詰める */
+                    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+                }
+
+                /* スマホでの入力欄カードスタイル */
+                .mobile-card {
+                    background: white;
+                    border: 1px solid #e5e7eb;
+                    border-radius: 0.5rem;
+                    padding: 1rem;
+                    margin-bottom: 0.75rem;
+                    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+                }
+                .mobile-label {
+                    display: block;
+                    font-size: 0.75rem;
+                    color: #6b7280;
+                    margin-bottom: 0.25rem;
+                    font-weight: bold;
+                }
             }
 
             /* ドラッグ＆ドロップ オーバーレイ */
@@ -198,7 +266,7 @@
                         </h4>
                         <input type="hidden" id="editSenderIndex" value="-1" />
 
-                        <div class="grid grid-cols-2 gap-4 mb-3">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
                             <div>
                                 <label class="block text-xs text-gray-500 mb-1"
                                     >ボタン表示名 (必須)</label
@@ -313,9 +381,15 @@
             </div>
         </dialog>
 
-        <div id="app" class="min-h-screen p-4 print:p-0 print:bg-white">
+        <div
+            id="app"
+            class="min-h-screen p-4 print:p-0 print:bg-white pb-20 md:pb-4"
+        >
             <div class="max-w-6xl mx-auto mb-6 no-print">
-                <div class="flex justify-between items-center mb-4">
+                <!-- Header: PC=Row, Mobile=Col -->
+                <div
+                    class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-4"
+                >
                     <h1
                         class="text-2xl font-bold text-gray-700 flex items-center gap-2"
                     >
@@ -328,50 +402,47 @@
                             >パッケージ版 v1.1</span
                         >
                     </h1>
-                    <div class="flex gap-2">
-                        <button
-                            onclick="openSettingsModal()"
-                            class="px-3 py-2 rounded-lg font-medium text-sm bg-gray-800 text-white hover:bg-gray-700 shadow mr-2"
-                        >
-                            <i
-                                data-lucide="settings"
-                                class="w-4 h-4 inline mr-1"
-                            ></i
-                            >発行元管理
-                        </button>
 
-                        <div class="flex mr-4 gap-2">
+                    <!-- Action Buttons: Mobile=Vertical Stack, PC=Row -->
+                    <div
+                        class="flex flex-col md:flex-row gap-2 w-full md:w-auto"
+                    >
+                        <div class="grid grid-cols-2 gap-2 md:flex md:gap-2">
+                            <button
+                                onclick="openSettingsModal()"
+                                class="px-3 py-2 rounded-lg font-medium text-sm bg-gray-800 text-white hover:bg-gray-700 shadow flex justify-center items-center"
+                            >
+                                <i
+                                    data-lucide="settings"
+                                    class="w-4 h-4 mr-1"
+                                ></i
+                                >発行元
+                            </button>
                             <button
                                 onclick="resetAllData()"
-                                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100"
-                                title="全データを初期化します"
+                                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100 flex justify-center items-center"
                             >
                                 <i
                                     data-lucide="file-plus"
-                                    class="w-4 h-4 inline mr-1"
+                                    class="w-4 h-4 mr-1"
                                 ></i
-                                >全初期化
+                                >初期化
                             </button>
                             <button
                                 onclick="downloadData()"
-                                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100"
-                                title="現在の入力内容をファイルに保存します"
+                                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100 flex justify-center items-center"
                             >
                                 <i
                                     data-lucide="download"
-                                    class="w-4 h-4 inline mr-1"
+                                    class="w-4 h-4 mr-1"
                                 ></i
                                 >保存
                             </button>
                             <button
                                 onclick="document.getElementById('fileInput').click()"
-                                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100"
-                                title="保存したファイルを読み込みます"
+                                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100 flex justify-center items-center"
                             >
-                                <i
-                                    data-lucide="upload"
-                                    class="w-4 h-4 inline mr-1"
-                                ></i
+                                <i data-lucide="upload" class="w-4 h-4 mr-1"></i
                                 >読込
                             </button>
                             <input
@@ -383,15 +454,17 @@
                             />
                         </div>
 
+                        <!-- プレビューボタン（スマホは自動表示だがトグルも可能に） -->
                         <button
                             id="togglePreviewBtn"
-                            class="px-4 py-2 rounded-lg font-medium transition-colors bg-blue-600 text-white hover:bg-blue-700"
+                            class="px-4 py-2 rounded-lg font-medium transition-colors bg-blue-600 text-white hover:bg-blue-700 w-full md:w-auto hidden md:block"
                         >
-                            プレビュー確認
+                            プレビュー切替
                         </button>
+
                         <button
                             id="printBtn"
-                            class="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors shadow-sm"
+                            class="flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition-colors shadow-sm w-full md:w-auto mt-2 md:mt-0"
                         >
                             <i data-lucide="printer" class="w-4 h-4"></i>
                             出力 / PDF
@@ -400,11 +473,13 @@
                 </div>
 
                 <div
-                    class="bg-white p-2 rounded-lg shadow-sm flex flex-wrap gap-2 items-center justify-between"
+                    class="bg-white p-2 rounded-lg shadow-sm flex flex-col md:flex-row flex-wrap gap-4 items-start md:items-center justify-between"
                 >
                     <div class="flex gap-2 flex-wrap" id="docTypeTabs"></div>
 
-                    <div class="flex items-center gap-2 px-4 border-l">
+                    <div
+                        class="flex items-center gap-2 px-0 md:px-4 md:border-l w-full md:w-auto"
+                    >
                         <label
                             class="flex items-center gap-2 cursor-pointer select-none"
                         >
@@ -424,8 +499,9 @@
             <div
                 class="max-w-5xl mx-auto bg-white shadow-xl rounded-lg overflow-hidden print:shadow-none print:w-full print:max-w-none"
             >
-                <div id="editorView" class="p-8 no-print">
-                    <div class="grid md:grid-cols-2 gap-4 mb-8">
+                <!-- Editor View -->
+                <div id="editorView" class="p-4 md:p-8 no-print">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
                         <div
                             class="bg-green-50 border border-green-200 rounded-lg p-4"
                         >
@@ -497,7 +573,7 @@
                         </div>
                     </div>
 
-                    <div class="grid md:grid-cols-2 gap-8 mb-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-6">
                         <div class="space-y-4">
                             <h3 class="font-bold text-gray-500 border-b pb-2">
                                 相手先情報
@@ -673,7 +749,7 @@
                     </div>
 
                     <div
-                        class="grid md:grid-cols-3 gap-4 mb-8 bg-gray-50 p-4 rounded"
+                        class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 bg-gray-50 p-4 rounded"
                     >
                         <div>
                             <label class="block text-sm text-gray-600 mb-1"
@@ -789,18 +865,21 @@
                             </div>
                         </div>
 
+                        <!-- 明細リストコンテナ -->
                         <div class="space-y-2" id="itemsContainer"></div>
 
-                        <div class="flex justify-between items-center mt-4">
+                        <div
+                            class="flex flex-col md:flex-row justify-between items-center mt-4 gap-4"
+                        >
                             <button
                                 onclick="addItem()"
-                                class="flex items-center gap-2 text-blue-600 hover:text-blue-800 font-medium"
+                                class="flex items-center gap-2 text-blue-600 hover:text-blue-800 font-medium w-full md:w-auto justify-center md:justify-start"
                             >
                                 <i data-lucide="plus" class="w-4 h-4"></i>
                                 行を追加
                             </button>
                             <div
-                                class="bg-gray-800 text-white px-6 py-2 rounded-lg shadow-lg flex items-center gap-4"
+                                class="bg-gray-800 text-white px-6 py-2 rounded-lg shadow-lg flex items-center gap-4 w-full md:w-auto justify-between md:justify-end"
                             >
                                 <span class="text-xs text-gray-300"
                                     >現在の合計金額 (税込)</span
@@ -814,7 +893,7 @@
                         </div>
                     </div>
 
-                    <div class="grid md:grid-cols-2 gap-8 mt-8">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
                         <div>
                             <label class="block text-sm text-gray-600"
                                 >備考 (お客様に表示されます)</label
@@ -858,25 +937,25 @@
                     </div>
                 </div>
 
-                <div
-                    id="previewView"
-                    class="p-12 bg-white hidden print:block text-sm text-gray-800 relative"
-                ></div>
+                <!-- Preview View Wrapper for Scaling -->
+                <div id="previewContainerWrapper" class="no-print">
+                    <div
+                        id="previewView"
+                        class="p-12 bg-white hidden print:block text-sm text-gray-800 relative mx-auto"
+                    ></div>
+                </div>
             </div>
         </div>
 
         <script>
             // --- 汎用化データ管理 ---
-            // localStorageキー
             const STORAGE_KEY_CONFIG = "generic_invoice_config_v1";
             const STORAGE_KEY_DOC = "generic_invoice_doc_v1";
 
-            // 設定データ（発行元リスト）
             let appConfig = {
-                senders: [], // { name, displayName, regNumber, address, telFax, bankInfo, hankoBase64 }
+                senders: [],
             };
 
-            // ドキュメントタイプ定義
             const DOC_TYPES = {
                 quote: { label: "見積書", color: "bg-orange-600" },
                 delivery: { label: "納品書", color: "bg-emerald-600" },
@@ -889,18 +968,14 @@
                 },
             };
 
-            // --- ファイル名生成ヘルパー ---
+            // --- ファイル名生成 ---
             function generateFileName(type) {
                 const d = getCurrentData();
                 const now = new Date();
-
-                // 相手先名 (ない場合は「無記名」)
                 let recName = d.recipientName || "無記名";
-                // ファイル名に使えない文字をアンダースコアに置換
                 recName = recName.replace(/[\\/:*?"<>|]/g, "_");
 
                 if (type === "json") {
-                    // JSON用: 相手先の会社名_日付数字8桁_時間4桁
                     const ymd =
                         now.getFullYear().toString() +
                         (now.getMonth() + 1).toString().padStart(2, "0") +
@@ -910,13 +985,10 @@
                         now.getMinutes().toString().padStart(2, "0");
                     return `${recName}_${ymd}_${hm}.json`;
                 } else if (type === "pdf") {
-                    // PDF用: 相手先の会社名_日付数字8桁_見積書や請求書等のタイトル
-                    // 日付は発行日(フォーム入力値)を使用
                     let dateStr = "";
                     if (d.date) {
                         dateStr = d.date.replace(/-/g, "");
                     } else {
-                        // 発行日未入力時は現在日付
                         dateStr =
                             now.getFullYear().toString() +
                             (now.getMonth() + 1).toString().padStart(2, "0") +
@@ -949,15 +1021,12 @@
                     )
                         .toISOString()
                         .split("T")[0],
-
-                    // 選択中の発行元情報（コピーを持たせる）
                     senderName: "",
                     senderRegNumber: "",
                     senderAddress: "",
                     senderTelFax: "",
                     bankInfo: "",
-                    hankoImage: null, // Base64 string
-
+                    hankoImage: null,
                     recipientName: "",
                     mailRecipientName: "",
                     recipientZip: "",
@@ -986,7 +1055,7 @@
                 currentDocType: "invoice",
                 latestGrandTotal: 0,
                 isCopy: false,
-                isPreview: false,
+                isPreview: false, // PCでのプレビュー表示状態
                 printHistory: {},
             };
 
@@ -999,9 +1068,15 @@
                 loadConfig();
                 loadState();
 
-                // 初回起動時、発行元が一つもなければ設定モーダルを開くかデモデータをセット
+                // スマホの場合はデフォルトでプレビューを表示状態にする（CSSで下に配置）
+                if (window.innerWidth <= 768) {
+                    appState.isPreview = true;
+                    document
+                        .getElementById("previewView")
+                        .classList.remove("hidden");
+                }
+
                 if (appConfig.senders.length === 0) {
-                    // デモデータを入れておく（空だと寂しいので）
                     appConfig.senders.push({
                         displayName: "サンプル商事",
                         name: "サンプル商事 株式会社",
@@ -1018,7 +1093,6 @@
                 renderDocTypeTabs();
                 renderSenderButtons();
 
-                // データが無い場合、最初の発行元をセット
                 const current = getCurrentData();
                 if (!current.senderName && appConfig.senders.length > 0) {
                     applySenderData(0);
@@ -1030,13 +1104,12 @@
                 updatePreview();
                 setupDragAndDrop();
 
-                // 社印画像選択のイベントリスナー
                 document
                     .getElementById("cfgHankoFile")
                     .addEventListener("change", handleHankoFileSelect);
             });
 
-            // --- 設定管理 (Config) ---
+            // --- 設定管理 ---
             function loadConfig() {
                 try {
                     const saved = localStorage.getItem(STORAGE_KEY_CONFIG);
@@ -1167,7 +1240,6 @@
                 alert("保存しました");
             }
 
-            // ハンコ画像処理
             function handleHankoFileSelect(event) {
                 const file = event.target.files[0];
                 if (!file) return;
@@ -1189,7 +1261,7 @@
                     '<span class="text-xs text-gray-400">なし</span>';
             }
 
-            // --- メイン画面ロジック ---
+            // --- メイン画面 ---
             function renderSenderButtons() {
                 const container = document.getElementById(
                     "senderButtonsContainer"
@@ -1202,16 +1274,13 @@
                     return;
                 }
 
-                // 1行に並べるためにflex-wrapのdivを作成
                 const row = document.createElement("div");
                 row.className = "flex gap-2 flex-wrap";
 
                 appConfig.senders.forEach((sender, idx) => {
                     const btn = document.createElement("button");
-                    // 現在選択中かどうか判定（簡易的：名前一致）
                     const isSelected =
                         getCurrentData().senderName === sender.name;
-
                     btn.className = isSelected
                         ? "flex-1 py-2 px-2 rounded text-xs font-bold transition-colors bg-green-600 text-white shadow-md border border-green-700"
                         : "flex-1 py-2 px-2 rounded text-xs font-bold transition-colors bg-white border border-green-300 text-green-700 hover:bg-green-100";
@@ -1226,7 +1295,6 @@
             function applySenderData(index) {
                 const sender = appConfig.senders[index];
                 if (!sender) return;
-
                 const current = getCurrentData();
                 current.senderName = sender.name;
                 current.senderRegNumber = sender.regNumber;
@@ -1234,9 +1302,8 @@
                 current.senderTelFax = sender.telFax;
                 current.bankInfo = sender.bankInfo;
                 current.hankoImage = sender.hankoBase64;
-
                 renderFormValues();
-                renderSenderButtons(); // 選択状態更新のため
+                renderSenderButtons();
                 updatePreview();
                 saveState();
             }
@@ -1258,18 +1325,14 @@
                             appState = { ...appState, ...parsed };
                     }
                 } catch (e) {}
-
                 const check = document.getElementById("isCopyCheck");
                 if (check) check.checked = appState.isCopy;
-
-                // ラジオボタン復元
                 const radios = document.getElementsByName("taxType");
                 for (const r of radios) {
                     if (r.value === appState.docData.taxType) r.checked = true;
                 }
             }
 
-            // --- 計算・描画・ファイル操作など (既存ロジック流用) ---
             function updateCurrentData(key, value) {
                 getCurrentData()[key] = value;
                 updatePreview();
@@ -1312,7 +1375,6 @@
                 });
             }
 
-            // 明細計算ロジック
             function calculateTotals(items, taxType) {
                 let subtotal8_ex = 0,
                     subtotal10_ex = 0,
@@ -1365,7 +1427,6 @@
 
             function updateCalculations() {
                 const d = getCurrentData();
-                // パーセント値引き再計算
                 let baseSubtotal = 0;
                 d.items.forEach((i) => {
                     if (i.discountType !== "percent")
@@ -1379,12 +1440,10 @@
                         );
                     }
                 });
-
                 const res = calculateTotals(d.items, d.taxType);
                 appState.latestGrandTotal = res.grandTotal;
                 setText("editorTotalDisplay", formatCurrency(res.grandTotal));
 
-                // 行合計表示更新
                 d.items.forEach((i) => {
                     const row = document.getElementById(`item-row-${i.id}`);
                     if (row)
@@ -1397,6 +1456,7 @@
                 updatePreview();
             }
 
+            // HTML生成ロジック変更：PC＝Grid, Mobile＝Card
             function renderItems() {
                 const container = document.getElementById("itemsContainer");
                 container.innerHTML = "";
@@ -1404,44 +1464,57 @@
                 const taxLabel =
                     d.taxType === "exclusive" ? "税率(外税)" : "税率(内税)";
 
+                // PC用ヘッダー (スマホでは非表示)
                 const header = document.createElement("div");
                 header.className =
-                    "grid grid-cols-12 gap-2 text-sm text-gray-500 mb-1 px-3";
+                    "hidden md:grid md:grid-cols-12 md:gap-2 text-sm text-gray-500 mb-1 px-3";
                 header.innerHTML = `<div class="col-span-5">品目名</div><div class="col-span-1 text-center">数量</div><div class="col-span-2 text-right">単価</div><div class="col-span-2 text-center">${taxLabel}</div><div class="col-span-2 text-right">金額</div>`;
                 container.appendChild(header);
 
                 d.items.forEach((item) => {
                     const div = document.createElement("div");
                     div.id = `item-row-${item.id}`;
+                    // モバイル：カード型(vertical stack), PC：Grid
                     div.className =
-                        "grid grid-cols-12 gap-2 items-center bg-gray-50 p-2 rounded mb-2";
+                        "mobile-card flex flex-col md:grid md:grid-cols-12 md:gap-2 md:items-center md:bg-gray-50 md:p-2 md:rounded md:mb-2 md:shadow-none md:border-none";
 
                     const isDiscount = !!item.discountType;
                     const readOnly = isDiscount ? "readonly" : "";
                     const style = isDiscount ? "bg-red-50 text-red-700" : "";
 
                     div.innerHTML = `
-          <div class="col-span-5"><input type="text" value="${
-              item.name
-          }" oninput="updateItem(${
+          <!-- 品目 -->
+          <div class="md:col-span-5 mb-2 md:mb-0">
+             <label class="mobile-label md:hidden">品目名</label>
+             <input type="text" value="${item.name}" oninput="updateItem(${
                         item.id
-                    }, 'name', this.value)" class="w-full border rounded p-2 ${style}" placeholder="品目"></div>
-          <div class="col-span-1"><input type="number" value="${
-              item.quantity
-          }" oninput="updateItem(${
+                    }, 'name', this.value)" class="w-full border rounded p-2 ${style}" placeholder="品目">
+          </div>
+          
+          <!-- 数量 & 単価 (スマホでは横並びに調整しても良いが、要件は縦1カラム推奨なので縦積み) -->
+          <div class="md:col-span-1 mb-2 md:mb-0">
+             <label class="mobile-label md:hidden">数量</label>
+             <input type="number" value="${
+                 item.quantity
+             }" oninput="updateItem(${
                         item.id
-                    }, 'quantity', this.value)" class="w-full border rounded p-2 text-center" ${readOnly}></div>
-          <div class="col-span-2"><input type="number" value="${
-              item.price
-          }" oninput="updateItem(${
+                    }, 'quantity', this.value)" class="w-full border rounded p-2 text-left md:text-center" ${readOnly}>
+          </div>
+          
+          <div class="md:col-span-2 mb-2 md:mb-0">
+             <label class="mobile-label md:hidden">単価</label>
+             <input type="number" value="${item.price}" oninput="updateItem(${
                         item.id
-                    }, 'price', this.value)" class="w-full border rounded p-2 text-right ${style}" ${
+                    }, 'price', this.value)" class="w-full border rounded p-2 text-left md:text-right ${style}" ${
                         item.discountType === "percent" ? "readonly" : ""
-                    }></div>
-          <div class="col-span-2 flex justify-center">
-            <select onchange="updateItem(${
-                item.id
-            }, 'taxRate', this.value)" class="border rounded p-2 text-sm">
+                    }>
+          </div>
+          
+          <div class="md:col-span-2 flex flex-col md:block mb-2 md:mb-0">
+             <label class="mobile-label md:hidden">税率</label>
+             <select onchange="updateItem(${
+                 item.id
+             }, 'taxRate', this.value)" class="w-full border rounded p-2 text-sm bg-white">
               <option value="0.08" ${
                   item.taxRate == 0.08 ? "selected" : ""
               }>8% (軽)</option>
@@ -1451,15 +1524,19 @@
               <option value="0" ${
                   item.taxRate == 0 ? "selected" : ""
               }>非課税</option>
-            </select>
+             </select>
           </div>
-          <div class="col-span-2 flex items-center justify-end gap-2">
-            <span class="font-mono line-total ${
-                isDiscount ? "text-red-600 font-bold" : ""
-            }">${formatCurrency(0)}</span>
-            <button onclick="removeItem(${
-                item.id
-            })" class="text-red-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          
+          <div class="md:col-span-2 flex items-center justify-between md:justify-end gap-2 mt-2 md:mt-0 pt-2 md:pt-0 border-t md:border-none border-gray-100">
+             <div class="flex items-center gap-2">
+                 <span class="mobile-label md:hidden mb-0 mr-2">小計:</span>
+                 <span class="font-mono line-total text-lg md:text-base ${
+                     isDiscount ? "text-red-600 font-bold" : ""
+                 }">${formatCurrency(0)}</span>
+             </div>
+             <button onclick="removeItem(${
+                 item.id
+             })" class="text-red-400 hover:text-red-600 bg-red-50 p-2 rounded md:bg-transparent md:p-0"><i data-lucide="trash-2" class="w-4 h-4"></i><span class="md:hidden text-xs ml-1 font-bold">削除</span></button>
           </div>
         `;
                     container.appendChild(div);
@@ -1560,7 +1637,6 @@
             function renderFormValues() {
                 const d = getCurrentData();
                 const type = appState.currentDocType;
-
                 const postalArea = document.getElementById("postalAddressArea");
                 if (type.includes("mail")) {
                     postalArea.classList.remove("hidden");
@@ -1577,7 +1653,6 @@
                 } else {
                     postalArea.classList.add("hidden");
                 }
-
                 setText("dateLabelEdit", "発行日");
                 setText(
                     "dueDateLabelEdit",
@@ -1591,7 +1666,6 @@
                             type === "receipt_mail" ||
                             type === "delivery"
                     );
-
                 setText("dispSenderName", d.senderName || "---");
                 setText(
                     "dispSenderRegNumber",
@@ -1599,7 +1673,6 @@
                 );
                 setText("dispSenderAddress", d.senderAddress || "");
                 setText("dispSenderTelFax", d.senderTelFax || "");
-
                 const img = document.getElementById("editHankoImg");
                 if (d.hankoImage) {
                     img.src = d.hankoImage;
@@ -1607,7 +1680,6 @@
                 } else {
                     img.classList.add("hidden");
                 }
-
                 setValue("bankInfoInput", d.bankInfo || "");
                 setValue("recipientNameInput", d.recipientName);
                 setValue("honorificInput", d.honorific);
@@ -1625,7 +1697,6 @@
                 const type = appState.currentDocType;
                 const config = DOC_TYPES[type];
                 const res = calculateTotals(d.items, d.taxType);
-
                 const container = document.getElementById("previewView");
                 const isMail = type.includes("mail");
 
@@ -1645,7 +1716,6 @@
                     container.classList.add("p-12");
                 }
 
-                // 明細行HTML生成
                 let itemsHtml = d.items
                     .map((item) => {
                         const qty = Number(item.quantity) || 0;
@@ -1675,7 +1745,6 @@
                             displayTot = "(サ)";
                             displayTax = "-";
                         }
-
                         return `<tr class="border-b border-gray-200">
           <td class="py-3 pl-2 break-words whitespace-pre-wrap max-w-[250px]">${
               item.name
@@ -1696,7 +1765,6 @@
                     })
                     .join("");
 
-                // 共通ヘッダー
                 const senderHtml = `
         <div class="font-bold text-lg text-gray-800 mb-1">${d.senderName}</div>
         <div class="text-gray-600 text-xs mb-1">${
@@ -1709,11 +1777,9 @@
                     ? `<img src="${d.hankoImage}" class="w-16 h-16 object-contain hanko-image">`
                     : "";
 
-                // --- 郵送モードレイアウト ---
                 if (isMail) {
                     const mailName = d.mailRecipientName || d.recipientName;
                     const isInv = type === "invoice_mail";
-
                     container.innerHTML = `
           <div class="mode-receipt-mail">
             <div class="mail-page-container relative p-0 flex flex-col justify-end">
@@ -1830,11 +1896,9 @@
             </div>
           </div>`;
                 } else {
-                    // --- 通常モードレイアウト ---
                     const isQuote = type === "quote";
                     const isReceipt = type === "receipt";
                     const isDelivery = type === "delivery";
-
                     container.innerHTML = `
           <div class="doc-page relative text-sm text-gray-800">
             <div class="flex justify-between items-start border-b-2 border-gray-800 pb-4 mb-8">
@@ -1948,7 +2012,6 @@
                 lucide.createIcons();
             }
 
-            // --- その他UI操作 ---
             document
                 .getElementById("togglePreviewBtn")
                 .addEventListener("click", () => {
@@ -1959,13 +2022,21 @@
                     document
                         .getElementById("previewView")
                         .classList.toggle("hidden");
+                    // プレビューコンテナの表示切り替え（スマホ向け）
+                    document
+                        .getElementById("previewContainerWrapper")
+                        .classList.toggle(
+                            "hidden",
+                            !appState.isPreview && window.innerWidth > 768
+                        );
+
                     const btn = document.getElementById("togglePreviewBtn");
                     if (appState.isPreview) {
                         btn.textContent = "編集に戻る";
                         btn.classList.replace("bg-blue-600", "bg-gray-200");
                         btn.classList.replace("text-white", "text-gray-700");
                     } else {
-                        btn.textContent = "プレビュー確認";
+                        btn.textContent = "プレビュー切替";
                         btn.classList.replace("bg-gray-200", "bg-blue-600");
                         btn.classList.replace("text-gray-700", "text-white");
                     }
@@ -1974,18 +2045,29 @@
             document
                 .getElementById("printBtn")
                 .addEventListener("click", () => {
-                    if (!appState.isPreview)
-                        document.getElementById("togglePreviewBtn").click();
+                    // 印刷時はプレビューを表示状態にする
+                    if (!appState.isPreview) {
+                        if (window.innerWidth > 768) {
+                            // PCならトグルボタンを押して切り替え
+                            document.getElementById("togglePreviewBtn").click();
+                        } else {
+                            // スマホなら強制表示（ただしエディタも消えるので注意）
+                            appState.isPreview = true;
+                            document
+                                .getElementById("previewView")
+                                .classList.remove("hidden");
+                            document
+                                .getElementById("previewContainerWrapper")
+                                .classList.remove("hidden");
+                        }
+                    }
                     updateCalculations();
 
-                    // PDF保存用のタイトル設定（印刷直前にページタイトルを変更し、直後に戻す）
                     const originalTitle = document.title;
                     document.title = generateFileName("pdf");
 
                     setTimeout(() => {
                         window.print();
-                        // 印刷ダイアログが開いた後にタイトルを戻す
-                        // (一部ブラウザはダイアログが開く前に戻すとファイル名に反映されないため遅延させる)
                         document.title = originalTitle;
                     }, 300);
                 });
@@ -1993,9 +2075,7 @@
             async function downloadData() {
                 const fileName = generateFileName("json");
                 const jsonStr = JSON.stringify(appState, null, 2);
-
                 try {
-                    // モダンブラウザ向け：保存先指定ダイアログを表示
                     if (window.showSaveFilePicker) {
                         const handle = await window.showSaveFilePicker({
                             suggestedName: fileName,
@@ -2009,18 +2089,13 @@
                         const writable = await handle.createWritable();
                         await writable.write(jsonStr);
                         await writable.close();
-                        return; // 成功したら終了
+                        return;
                     }
                 } catch (err) {
-                    // キャンセル時などはエラーが出るが何もしない
                     if (err.name !== "AbortError") console.error(err);
                     return;
                 }
-
-                // 非対応ブラウザ用のフォールバック（従来の自動ダウンロード）
-                const blob = new Blob([jsonStr], {
-                    type: "application/json",
-                });
+                const blob = new Blob([jsonStr], { type: "application/json" });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.href = url;
@@ -2051,7 +2126,6 @@
             function resetAllData() {
                 if (confirm("入力内容を初期化しますか？")) {
                     appState.docData = createInitialDocData();
-                    // 初期化しても、現在選択されている会社情報を再適用する
                     const currentSenderIdx = appConfig.senders.findIndex(
                         (s) => s.name === appState.docData.senderName
                     );
@@ -2066,7 +2140,6 @@
                 }
             }
 
-            // ドラッグ＆ドロップ
             function setupDragAndDrop() {
                 const ol = document.getElementById("dragOverlay");
                 let c = 0;
@@ -2105,7 +2178,6 @@
                 });
             }
 
-            // ユーティリティ
             function setText(id, t) {
                 const el = document.getElementById(id);
                 if (el) el.textContent = t;
