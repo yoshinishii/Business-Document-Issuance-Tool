@@ -1,2212 +1,2411 @@
 <!DOCTYPE html>
 <html lang="ja">
-    <head>
-        <meta charset="UTF-8" />
-        <meta
-            name="viewport"
-            content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
-        />
-        <title>帳票発行ソフト（パッケージ版）</title>
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script src="https://unpkg.com/lucide@latest"></script>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>帳票発行ソフト（パッケージ版）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
 
-        <style>
-            /* ===== iOSズーム防止 & ベーススタイル ===== */
-            body {
-                font-family: "Helvetica Neue", Arial,
-                    "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo,
-                    sans-serif;
-            }
-            input,
-            select,
-            textarea {
-                font-size: 16px !important; /* iOSでのズーム防止 */
-            }
+    <style>
+      /* ===== 印刷設定 ===== */
+      @media print {
+        @page {
+          margin: 0;
+          size: A4;
+        }
+        body {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+          width: 210mm;
+          margin: 0 auto;
+        }
+        .no-print {
+          display: none !important;
+        }
+        .print-only {
+          display: block !important;
+        }
+        .print-shadow-none {
+          box-shadow: none !important;
+        }
 
-            /* ===== 印刷設定 ===== */
-            @media print {
-                @page {
-                    margin: 0;
-                    size: A4;
-                }
-                body {
-                    -webkit-print-color-adjust: exact;
-                    print-color-adjust: exact;
-                    width: 210mm;
-                    margin: 0 auto;
-                }
-                .no-print {
-                    display: none !important;
-                }
-                .print-only {
-                    display: block !important;
-                }
-                .print-shadow-none {
-                    box-shadow: none !important;
-                }
+        #previewView {
+          padding: 0 !important;
+          margin: 0 !important;
+          background: white !important;
+        }
 
-                #previewView {
-                    padding: 0 !important;
-                    margin: 0 !important;
-                    background: white !important;
-                    transform: none !important; /* 印刷時は拡大縮小なし */
-                    width: auto !important;
-                }
-                /* 印刷時はプレビューコンテナのスクロール等を解除 */
-                #previewContainerWrapper {
-                    overflow: visible !important;
-                    height: auto !important;
-                    background: transparent !important;
-                    padding: 0 !important;
-                    margin: 0 !important;
-                    width: 100% !important;
-                }
+        .doc-page {
+          box-sizing: border-box;
+          padding: 14mm 16mm 16mm 16mm;
+          min-height: 0 !important;
+          height: auto !important;
+          overflow: visible !important;
+        }
 
-                .doc-page {
-                    box-sizing: border-box;
-                    padding: 14mm 16mm 16mm 16mm;
-                    min-height: 0 !important;
-                    height: auto !important;
-                    overflow: visible !important;
-                }
+        .force-page-break {
+          page-break-after: always !important;
+          break-after: page !important;
+          height: 0;
+          margin: 0;
+        }
 
-                .force-page-break {
-                    page-break-after: always !important;
-                    break-after: page !important;
-                    height: 0;
-                    margin: 0;
-                }
+        .mail-page-container {
+          width: 100%;
+          height: 296mm;
+          position: relative;
+          overflow: hidden;
+          background: white;
+          page-break-after: always;
+          margin: 0 auto;
+        }
+        .mail-page-container:last-child {
+          page-break-after: auto;
+        }
+        .mail-page-2-header {
+          margin-top: 20mm;
+        }
 
-                .mail-page-container {
-                    width: 100%;
-                    height: 296mm;
-                    position: relative;
-                    overflow: hidden;
-                    background: white;
-                    page-break-after: always;
-                    margin: 0 auto;
-                }
-                .mail-page-container:last-child {
-                    page-break-after: auto;
-                }
-                .mail-page-2-header {
-                    margin-top: 20mm;
-                }
-            }
+        /* 印刷時は縮小ラッパーを無効化 */
+        .preview-scale {
+          transform: none !important;
+          width: auto !important;
+        }
 
-            .print-only {
-                display: none;
-            }
+        /* ★ここがポイント：印刷時は必ずプレビューだけ表示★ */
+        #editorView {
+          display: none !important;
+        }
+        #previewView {
+          display: block !important;
+        }
+      }
 
-            /* ===== プレビュー・デザイン調整 ===== */
-            .double-border {
-                border-bottom: 3px double #374151;
-            }
-            .double-border-red {
-                border-bottom: 3px double #ef4444;
-            }
-            .hanko-image {
-                opacity: 0.9;
-            }
+      .print-only {
+        display: none;
+      }
 
-            /* 三つ折りガイド */
-            .fold-guide {
-                position: absolute;
-                left: 0;
-                width: 10px;
-                height: 1px;
-                background-color: #cbd5e1;
-            }
-            .fold-1 {
-                top: 99mm;
-            }
-            .fold-2 {
-                top: 198mm;
-            }
+      .double-border {
+        border-bottom: 3px double #374151;
+      }
+      .double-border-red {
+        border-bottom: 3px double #ef4444;
+      }
+      .hanko-image {
+        opacity: 0.9;
+      }
 
-            /* プレビュー区切り線 */
-            .preview-divider {
-                border-top: 4px dashed #cbd5e1;
-                margin: 40px 0;
-                position: relative;
-                text-align: center;
-            }
-            .preview-divider::after {
-                content: "ここから2ページ目 (印刷時)";
-                position: absolute;
-                top: -14px;
-                left: 50%;
-                transform: translateX(-50%);
-                background: #f3f4f6;
-                padding: 0 10px;
-                color: #64748b;
-                font-size: 0.8rem;
-                font-weight: bold;
-            }
+      /* 三つ折りガイド */
+      .fold-guide {
+        position: absolute;
+        left: 0;
+        width: 10px;
+        height: 1px;
+        background-color: #cbd5e1;
+      }
+      .fold-1 {
+        top: 99mm;
+      }
+      .fold-2 {
+        top: 198mm;
+      }
 
-            /* 郵送モードプレビュー */
-            .mode-mail-preview .mail-page-container {
-                width: 210mm;
-                height: 296mm;
-                position: relative;
-                overflow: hidden;
-                background: white;
-                margin: 0 auto 40px auto;
-                border: 1px solid #e5e7eb;
-                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-            }
-            .mode-mail-preview .mail-page-2-header {
-                padding-top: 20mm;
-            }
+      /* プレビュー区切り線 */
+      .preview-divider {
+        border-top: 4px dashed #cbd5e1;
+        margin: 40px 0;
+        position: relative;
+        text-align: center;
+      }
+      .preview-divider::after {
+        content: "ここから2ページ目 (印刷時)";
+        position: absolute;
+        top: -14px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #f3f4f6;
+        padding: 0 10px;
+        color: #64748b;
+        font-size: 0.8rem;
+        font-weight: bold;
+      }
 
-            /* ===== スマホ用プレビュー調整 (縮小表示) ===== */
-            @media (max-width: 768px) {
-                #previewContainerWrapper {
-                    width: 100vw;
-                    margin-left: -1rem; /* 親のpaddingを相殺 */
-                    margin-right: -1rem;
-                    padding: 20px;
-                    background-color: #52525b; /* 濃いグレー背景で区別 */
-                    overflow-x: auto; /* 横スクロール許可 */
-                    -webkit-overflow-scrolling: touch;
-                }
+      .mode-mail-preview .mail-page-container {
+        width: 210mm;
+        height: 296mm;
+        position: relative;
+        overflow: hidden;
+        background: white;
+        margin: 0 auto 40px auto;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      }
+      .mode-mail-preview .mail-page-2-header {
+        padding-top: 20mm;
+      }
 
-                #previewView {
-                    /* A4サイズを強制確保しつつ縮小 */
-                    width: 210mm !important;
-                    min-width: 210mm !important;
-                    transform: scale(0.65); /* 65%に縮小 */
-                    transform-origin: top left;
-                    margin-bottom: -35% !important; /* 縮小による余白を詰める */
-                    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
-                }
+      /* ドラッグ＆ドロップ オーバーレイ */
+      #dragOverlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(37, 99, 235, 0.9);
+        z-index: 9999;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        color: white;
+        transition: opacity 0.3s;
+      }
+      #dragOverlay.active {
+        display: flex;
+      }
 
-                /* スマホでの入力欄カードスタイル */
-                .mobile-card {
-                    background: white;
-                    border: 1px solid #e5e7eb;
-                    border-radius: 0.5rem;
-                    padding: 1rem;
-                    margin-bottom: 0.75rem;
-                    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-                }
-                .mobile-label {
-                    display: block;
-                    font-size: 0.75rem;
-                    color: #6b7280;
-                    margin-bottom: 0.25rem;
-                    font-weight: bold;
-                }
-            }
+      /* モーダル */
+      dialog::backdrop {
+        background: rgba(0, 0, 0, 0.5);
+      }
 
-            /* ドラッグ＆ドロップ オーバーレイ */
-            #dragOverlay {
-                display: none;
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100%;
-                background: rgba(37, 99, 235, 0.9);
-                z-index: 9999;
-                justify-content: center;
-                align-items: center;
-                flex-direction: column;
-                color: white;
-                transition: opacity 0.3s;
-            }
-            #dragOverlay.active {
-                display: flex;
-            }
+      /* ==============================
+         スマホ編集しやすいUI（自動切替）
+         ============================== */
+      @media (max-width: 768px) {
+        /* iOSズーム防止：16px以上 */
+        input,
+        select,
+        textarea {
+          font-size: 16px !important;
+        }
 
-            /* モーダル */
-            dialog::backdrop {
-                background: rgba(0, 0, 0, 0.5);
-            }
-        </style>
-    </head>
+        #app {
+          padding: 12px !important;
+        }
 
-    <body class="bg-gray-100 font-sans text-gray-800">
-        <div id="dragOverlay">
-            <i data-lucide="file-input" class="w-24 h-24 mb-4"></i>
-            <h2 class="text-3xl font-bold">
-                ここにファイルをドロップして読み込み
-            </h2>
-            <p class="mt-2 text-blue-100">(.json ファイルのみ対応)</p>
+        /* 上部ヘッダー：縦積み */
+        .topbar {
+          flex-direction: column !important;
+          align-items: stretch !important;
+          gap: 10px !important;
+        }
+        .topbar-actions {
+          flex-wrap: wrap !important;
+          gap: 8px !important;
+        }
+        .topbar-actions > * {
+          flex: 1 1 auto !important;
+          min-width: 140px !important;
+        }
+
+        /* タブバー：縦 */
+        .tabbar {
+          flex-direction: column !important;
+          align-items: stretch !important;
+          gap: 8px !important;
+        }
+        .tabbar .border-l {
+          border-left: none !important;
+          padding-left: 0 !important;
+        }
+
+        /* エディタの余白を圧縮 */
+        #editorView {
+          padding: 14px !important;
+        }
+
+        /* 合計金額：スマホは詰める */
+        #editorTotalDisplay {
+          font-size: 1.5rem !important;
+        }
+
+        /* プレビュー：縮小して横スクロール（確認用） */
+        #previewView {
+          padding: 10px !important;
+          overflow-x: auto !important;
+          background: white !important;
+        }
+        .preview-scale {
+          transform: scale(0.72);
+          transform-origin: top left;
+          width: max-content;
+        }
+
+        /* 明細カード */
+        .item-card {
+          background: #f9fafb;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+          padding: 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .item-card .row {
+          display: flex;
+          gap: 10px;
+          align-items: center;
+        }
+        .item-card .row > div {
+          flex: 1 1 auto;
+        }
+        .item-label {
+          font-size: 12px;
+          color: #6b7280;
+          margin-bottom: 4px;
+        }
+        .item-actions {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+        }
+        .item-remove-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 8px 10px;
+          border-radius: 10px;
+          border: 1px solid #fecaca;
+          background: #fef2f2;
+          color: #b91c1c;
+          font-weight: 700;
+        }
+      }
+    </style>
+  </head>
+
+  <body class="bg-gray-100 font-sans text-gray-800">
+    <div id="dragOverlay">
+      <i data-lucide="file-input" class="w-24 h-24 mb-4"></i>
+      <h2 class="text-3xl font-bold">ここにファイルをドロップして読み込み</h2>
+      <p class="mt-2 text-blue-100">(.json ファイルのみ対応)</p>
+    </div>
+
+    <dialog
+      id="settingsModal"
+      class="p-0 rounded-lg shadow-xl w-full max-w-2xl backdrop:bg-gray-900/50"
+    >
+      <div class="bg-white">
+        <div
+          class="px-6 py-4 border-b flex justify-between items-center bg-gray-50"
+        >
+          <h3
+            class="text-lg font-bold text-gray-800 flex items-center gap-2"
+          >
+            <i data-lucide="building-2" class="w-5 h-5"></i>
+            発行元情報の管理
+          </h3>
+          <button
+            onclick="closeSettingsModal()"
+            class="text-gray-500 hover:text-gray-700"
+          >
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
         </div>
 
-        <dialog
-            id="settingsModal"
-            class="p-0 rounded-lg shadow-xl w-full max-w-2xl backdrop:bg-gray-900/50"
-        >
-            <div class="bg-white">
-                <div
-                    class="px-6 py-4 border-b flex justify-between items-center bg-gray-50"
+        <div class="p-6 max-h-[70vh] overflow-y-auto">
+          <div id="senderList" class="space-y-4 mb-6"></div>
+
+          <div class="border-t pt-4">
+            <h4 class="font-bold text-sm text-gray-600 mb-3">
+              新規追加 / 編集
+            </h4>
+            <input type="hidden" id="editSenderIndex" value="-1" />
+
+            <div class="grid grid-cols-2 gap-4 mb-3">
+              <div>
+                <label class="block text-xs text-gray-500 mb-1"
+                  >ボタン表示名 (必須)</label
                 >
-                    <h3
-                        class="text-lg font-bold text-gray-800 flex items-center gap-2"
-                    >
-                        <i data-lucide="building-2" class="w-5 h-5"></i>
-                        発行元情報の管理
-                    </h3>
-                    <button
-                        onclick="closeSettingsModal()"
-                        class="text-gray-500 hover:text-gray-700"
-                    >
-                        <i data-lucide="x" class="w-5 h-5"></i>
-                    </button>
-                </div>
-
-                <div class="p-6 max-h-[70vh] overflow-y-auto">
-                    <div id="senderList" class="space-y-4 mb-6"></div>
-
-                    <div class="border-t pt-4">
-                        <h4 class="font-bold text-sm text-gray-600 mb-3">
-                            新規追加 / 編集
-                        </h4>
-                        <input type="hidden" id="editSenderIndex" value="-1" />
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
-                            <div>
-                                <label class="block text-xs text-gray-500 mb-1"
-                                    >ボタン表示名 (必須)</label
-                                >
-                                <input
-                                    type="text"
-                                    id="cfgDisplayName"
-                                    class="w-full border rounded p-2 text-sm"
-                                    placeholder="例: 本店, レストラン"
-                                />
-                            </div>
-                            <div>
-                                <label class="block text-xs text-gray-500 mb-1"
-                                    >会社名・屋号 (必須)</label
-                                >
-                                <input
-                                    type="text"
-                                    id="cfgName"
-                                    class="w-full border rounded p-2 text-sm"
-                                    placeholder="例: 株式会社 〇〇商事"
-                                />
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="block text-xs text-gray-500 mb-1"
-                                >登録番号 (インボイス)</label
-                            >
-                            <input
-                                type="text"
-                                id="cfgRegNumber"
-                                class="w-full border rounded p-2 text-sm"
-                                placeholder="T1234567890123"
-                            />
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="block text-xs text-gray-500 mb-1"
-                                >住所・電話番号など</label
-                            >
-                            <input
-                                type="text"
-                                id="cfgAddress"
-                                class="w-full border rounded p-2 text-sm mb-1"
-                                placeholder="〒000-0000 〇〇県〇〇市..."
-                            />
-                            <input
-                                type="text"
-                                id="cfgTelFax"
-                                class="w-full border rounded p-2 text-sm"
-                                placeholder="TEL: 03-0000-0000  FAX: ..."
-                            />
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="block text-xs text-gray-500 mb-1"
-                                >振込先口座情報 (改行可)</label
-                            >
-                            <textarea
-                                id="cfgBankInfo"
-                                class="w-full border rounded p-2 text-sm h-20"
-                                placeholder="〇〇銀行 〇〇支店 普通 1234567&#13;&#10;口座名義 カ) 〇〇"
-                            ></textarea>
-                        </div>
-
-                        <div class="mb-4">
-                            <label class="block text-xs text-gray-500 mb-1"
-                                >角印・社印 (画像ファイル)</label
-                            >
-                            <div class="flex items-center gap-4">
-                                <input
-                                    type="file"
-                                    id="cfgHankoFile"
-                                    accept="image/*"
-                                    class="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                                />
-                                <div
-                                    id="cfgHankoPreview"
-                                    class="w-12 h-12 border border-dashed border-gray-300 rounded flex items-center justify-center overflow-hidden bg-gray-50"
-                                >
-                                    <span class="text-xs text-gray-400"
-                                        >なし</span
-                                    >
-                                </div>
-                                <button
-                                    type="button"
-                                    onclick="clearHankoImage()"
-                                    class="text-xs text-red-500 underline"
-                                >
-                                    削除
-                                </button>
-                            </div>
-                            <input type="hidden" id="cfgHankoBase64" />
-                        </div>
-
-                        <div class="flex gap-2">
-                            <button
-                                onclick="saveSenderConfig()"
-                                class="flex-1 bg-blue-600 text-white py-2 rounded font-bold hover:bg-blue-700"
-                            >
-                                保存する
-                            </button>
-                            <button
-                                onclick="resetConfigForm()"
-                                class="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100"
-                            >
-                                クリア
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <input
+                  type="text"
+                  id="cfgDisplayName"
+                  class="w-full border rounded p-2 text-sm"
+                  placeholder="例: 本店, レストラン"
+                />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1"
+                  >会社名・屋号 (必須)</label
+                >
+                <input
+                  type="text"
+                  id="cfgName"
+                  class="w-full border rounded p-2 text-sm"
+                  placeholder="例: 株式会社 〇〇商事"
+                />
+              </div>
             </div>
-        </dialog>
+
+            <div class="mb-3">
+              <label class="block text-xs text-gray-500 mb-1"
+                >登録番号 (インボイス)</label
+              >
+              <input
+                type="text"
+                id="cfgRegNumber"
+                class="w-full border rounded p-2 text-sm"
+                placeholder="T1234567890123"
+              />
+            </div>
+
+            <div class="mb-3">
+              <label class="block text-xs text-gray-500 mb-1"
+                >住所・電話番号など</label
+              >
+              <input
+                type="text"
+                id="cfgAddress"
+                class="w-full border rounded p-2 text-sm mb-1"
+                placeholder="〒000-0000 〇〇県〇〇市..."
+              />
+              <input
+                type="text"
+                id="cfgTelFax"
+                class="w-full border rounded p-2 text-sm"
+                placeholder="TEL: 03-0000-0000  FAX: ..."
+              />
+            </div>
+
+            <div class="mb-3">
+              <label class="block text-xs text-gray-500 mb-1"
+                >振込先口座情報 (改行可)</label
+              >
+              <textarea
+                id="cfgBankInfo"
+                class="w-full border rounded p-2 text-sm h-20"
+                placeholder="〇〇銀行 〇〇支店 普通 1234567&#13;&#10;口座名義 カ) 〇〇"
+              ></textarea>
+            </div>
+
+            <div class="mb-4">
+              <label class="block text-xs text-gray-500 mb-1"
+                >角印・社印 (画像ファイル)</label
+              >
+              <div class="flex items-center gap-4">
+                <input
+                  type="file"
+                  id="cfgHankoFile"
+                  accept="image/*"
+                  class="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                />
+                <div
+                  id="cfgHankoPreview"
+                  class="w-12 h-12 border border-dashed border-gray-300 rounded flex items-center justify-center overflow-hidden bg-gray-50"
+                >
+                  <span class="text-xs text-gray-400">なし</span>
+                </div>
+                <button
+                  type="button"
+                  onclick="clearHankoImage()"
+                  class="text-xs text-red-500 underline"
+                >
+                  削除
+                </button>
+              </div>
+              <input type="hidden" id="cfgHankoBase64" />
+            </div>
+
+            <div class="flex gap-2">
+              <button
+                onclick="saveSenderConfig()"
+                class="flex-1 bg-blue-600 text-white py-2 rounded font-bold hover:bg-blue-700"
+              >
+                保存する
+              </button>
+              <button
+                onclick="resetConfigForm()"
+                class="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100"
+              >
+                クリア
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <div id="app" class="min-h-screen p-4 print:p-0 print:bg-white">
+      <div class="max-w-6xl mx-auto mb-6 no-print">
+        <div class="flex justify-between items-center mb-4 topbar">
+          <h1
+            class="text-2xl font-bold text-gray-700 flex items-center gap-2"
+          >
+            <i
+              data-lucide="file-text"
+              class="w-8 h-8 text-blue-600"
+            ></i>
+            帳票発行ソフト
+            <span class="text-sm font-normal text-gray-500 ml-2"
+              >パッケージ版 v1.1</span
+            >
+          </h1>
+          <div class="flex gap-2 topbar-actions">
+            <button
+              onclick="openSettingsModal()"
+              class="px-3 py-2 rounded-lg font-medium text-sm bg-gray-800 text-white hover:bg-gray-700 shadow mr-2"
+            >
+              <i
+                data-lucide="settings"
+                class="w-4 h-4 inline mr-1"
+              ></i
+              >発行元管理
+            </button>
+
+            <div class="flex mr-4 gap-2 flex-wrap">
+              <button
+                onclick="resetAllData()"
+                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100"
+                title="全データを初期化します"
+              >
+                <i
+                  data-lucide="file-plus"
+                  class="w-4 h-4 inline mr-1"
+                ></i
+                >全初期化
+              </button>
+              <button
+                onclick="downloadData()"
+                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100"
+                title="現在の入力内容をファイルに保存します"
+              >
+                <i
+                  data-lucide="download"
+                  class="w-4 h-4 inline mr-1"
+                ></i
+                >保存
+              </button>
+              <button
+                onclick="document.getElementById('fileInput').click()"
+                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100"
+                title="保存したファイルを読み込みます"
+              >
+                <i
+                  data-lucide="upload"
+                  class="w-4 h-4 inline mr-1"
+                ></i
+                >読込
+              </button>
+              <input
+                type="file"
+                id="fileInput"
+                accept=".json"
+                class="hidden"
+                onchange="uploadData(this)"
+              />
+            </div>
+
+            <button
+              id="togglePreviewBtn"
+              class="px-4 py-2 rounded-lg font-medium transition-colors bg-blue-600 text-white hover:bg-blue-700"
+            >
+              プレビュー確認
+            </button>
+            <button
+              id="printBtn"
+              class="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors shadow-sm"
+            >
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              出力 / PDF
+            </button>
+          </div>
+        </div>
 
         <div
-            id="app"
-            class="min-h-screen p-4 print:p-0 print:bg-white pb-20 md:pb-4"
+          class="bg-white p-2 rounded-lg shadow-sm flex flex-wrap gap-2 items-center justify-between tabbar"
         >
-            <div class="max-w-6xl mx-auto mb-6 no-print">
-                <!-- Header: PC=Row, Mobile=Col -->
-                <div
-                    class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-4"
+          <div class="flex gap-2 flex-wrap" id="docTypeTabs"></div>
+
+          <div class="flex items-center gap-2 px-4 border-l">
+            <label
+              class="flex items-center gap-2 cursor-pointer select-none"
+            >
+              <input
+                type="checkbox"
+                id="isCopyCheck"
+                class="w-5 h-5 text-gray-600 rounded focus:ring-0 cursor-pointer"
+              />
+              <span class="font-medium text-gray-700"
+                >「控え」として出力</span
+              >
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="max-w-5xl mx-auto bg-white shadow-xl rounded-lg overflow-hidden print:shadow-none print:w-full print:max-w-none"
+      >
+        <div id="editorView" class="p-8 no-print">
+          <div class="grid md:grid-cols-2 gap-4 mb-8">
+            <div
+              class="bg-green-50 border border-green-200 rounded-lg p-4"
+            >
+              <div class="flex items-center gap-2 mb-3">
+                <i
+                  data-lucide="building-2"
+                  class="w-5 h-5 text-green-700"
+                ></i>
+                <span class="font-bold text-green-800"
+                  >発行元の選択</span
                 >
-                    <h1
-                        class="text-2xl font-bold text-gray-700 flex items-center gap-2"
-                    >
-                        <i
-                            data-lucide="file-text"
-                            class="w-8 h-8 text-blue-600"
-                        ></i>
-                        帳票発行ソフト
-                        <span class="text-sm font-normal text-gray-500 ml-2"
-                            >パッケージ版 v1.1</span
-                        >
-                    </h1>
-
-                    <!-- Action Buttons: Mobile=Vertical Stack, PC=Row -->
-                    <div
-                        class="flex flex-col md:flex-row gap-2 w-full md:w-auto"
-                    >
-                        <div class="grid grid-cols-2 gap-2 md:flex md:gap-2">
-                            <button
-                                onclick="openSettingsModal()"
-                                class="px-3 py-2 rounded-lg font-medium text-sm bg-gray-800 text-white hover:bg-gray-700 shadow flex justify-center items-center"
-                            >
-                                <i
-                                    data-lucide="settings"
-                                    class="w-4 h-4 mr-1"
-                                ></i
-                                >発行元
-                            </button>
-                            <button
-                                onclick="resetAllData()"
-                                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100 flex justify-center items-center"
-                            >
-                                <i
-                                    data-lucide="file-plus"
-                                    class="w-4 h-4 mr-1"
-                                ></i
-                                >初期化
-                            </button>
-                            <button
-                                onclick="downloadData()"
-                                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100 flex justify-center items-center"
-                            >
-                                <i
-                                    data-lucide="download"
-                                    class="w-4 h-4 mr-1"
-                                ></i
-                                >保存
-                            </button>
-                            <button
-                                onclick="document.getElementById('fileInput').click()"
-                                class="px-3 py-2 rounded-lg font-medium text-sm bg-white border border-gray-300 text-gray-600 hover:bg-gray-100 flex justify-center items-center"
-                            >
-                                <i data-lucide="upload" class="w-4 h-4 mr-1"></i
-                                >読込
-                            </button>
-                            <input
-                                type="file"
-                                id="fileInput"
-                                accept=".json"
-                                class="hidden"
-                                onchange="uploadData(this)"
-                            />
-                        </div>
-
-                        <!-- プレビューボタン（スマホは自動表示だがトグルも可能に） -->
-                        <button
-                            id="togglePreviewBtn"
-                            class="px-4 py-2 rounded-lg font-medium transition-colors bg-blue-600 text-white hover:bg-blue-700 w-full md:w-auto hidden md:block"
-                        >
-                            プレビュー切替
-                        </button>
-
-                        <button
-                            id="printBtn"
-                            class="flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition-colors shadow-sm w-full md:w-auto mt-2 md:mt-0"
-                        >
-                            <i data-lucide="printer" class="w-4 h-4"></i>
-                            出力 / PDF
-                        </button>
-                    </div>
+              </div>
+              <div
+                id="senderButtonsContainer"
+                class="flex flex-col gap-2"
+              >
+                <div class="text-xs text-gray-500 p-2">
+                  ※右上の「発行元管理」から会社情報を登録してください
                 </div>
-
-                <div
-                    class="bg-white p-2 rounded-lg shadow-sm flex flex-col md:flex-row flex-wrap gap-4 items-start md:items-center justify-between"
-                >
-                    <div class="flex gap-2 flex-wrap" id="docTypeTabs"></div>
-
-                    <div
-                        class="flex items-center gap-2 px-0 md:px-4 md:border-l w-full md:w-auto"
-                    >
-                        <label
-                            class="flex items-center gap-2 cursor-pointer select-none"
-                        >
-                            <input
-                                type="checkbox"
-                                id="isCopyCheck"
-                                class="w-5 h-5 text-gray-600 rounded focus:ring-0 cursor-pointer"
-                            />
-                            <span class="font-medium text-gray-700"
-                                >「控え」として出力</span
-                            >
-                        </label>
-                    </div>
-                </div>
+              </div>
             </div>
 
             <div
-                class="max-w-5xl mx-auto bg-white shadow-xl rounded-lg overflow-hidden print:shadow-none print:w-full print:max-w-none"
+              class="bg-blue-50 border border-blue-200 rounded-lg p-4"
             >
-                <!-- Editor View -->
-                <div id="editorView" class="p-4 md:p-8 no-print">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-                        <div
-                            class="bg-green-50 border border-green-200 rounded-lg p-4"
-                        >
-                            <div class="flex items-center gap-2 mb-3">
-                                <i
-                                    data-lucide="building-2"
-                                    class="w-5 h-5 text-green-700"
-                                ></i>
-                                <span class="font-bold text-green-800"
-                                    >発行元の選択</span
-                                >
-                            </div>
-                            <div
-                                id="senderButtonsContainer"
-                                class="flex flex-col gap-2"
-                            >
-                                <div class="text-xs text-gray-500 p-2">
-                                    ※右上の「発行元管理」から会社情報を登録してください
-                                </div>
-                            </div>
-                        </div>
-
-                        <div
-                            class="bg-blue-50 border border-blue-200 rounded-lg p-4"
-                        >
-                            <div class="flex items-center gap-2 mb-3">
-                                <i
-                                    data-lucide="settings"
-                                    class="w-5 h-5 text-blue-600"
-                                ></i>
-                                <span class="font-bold text-blue-800"
-                                    >計算設定</span
-                                >
-                            </div>
-                            <div class="flex gap-4 pt-1">
-                                <label
-                                    class="flex items-center gap-2 cursor-pointer"
-                                >
-                                    <input
-                                        type="radio"
-                                        name="taxType"
-                                        value="exclusive"
-                                        checked
-                                        onchange="handleTaxTypeChange()"
-                                        class="w-4 h-4 text-blue-600"
-                                    />
-                                    <span class="font-medium"
-                                        >外税（税抜単価）</span
-                                    >
-                                </label>
-                                <label
-                                    class="flex items-center gap-2 cursor-pointer"
-                                >
-                                    <input
-                                        type="radio"
-                                        name="taxType"
-                                        value="inclusive"
-                                        onchange="handleTaxTypeChange()"
-                                        class="w-4 h-4 text-blue-600"
-                                    />
-                                    <span class="font-medium"
-                                        >内税（税込単価）</span
-                                    >
-                                </label>
-                            </div>
-                            <div class="mt-2 text-xs text-blue-600">
-                                ※値引きもこの設定に基づいて計算されます
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-6">
-                        <div class="space-y-4">
-                            <h3 class="font-bold text-gray-500 border-b pb-2">
-                                相手先情報
-                            </h3>
-
-                            <div
-                                id="postalAddressArea"
-                                class="hidden bg-orange-50 p-3 rounded border border-orange-200 mb-2 space-y-2"
-                            >
-                                <div
-                                    class="text-xs font-bold text-orange-800 flex items-center gap-1"
-                                >
-                                    <i data-lucide="mail" class="w-3 h-3"></i>
-                                    郵送用宛先（窓付き封筒対応）
-                                </div>
-                                <div class="grid grid-cols-3 gap-2">
-                                    <div class="col-span-1">
-                                        <label
-                                            class="block text-xs text-gray-600"
-                                            >郵便番号</label
-                                        >
-                                        <input
-                                            type="text"
-                                            id="recipientZipInput"
-                                            class="w-full border rounded p-1.5 text-sm"
-                                            placeholder="123-4567"
-                                            oninput="updateCurrentData('recipientZip', this.value)"
-                                        />
-                                    </div>
-                                    <div class="col-span-2">
-                                        <label
-                                            class="block text-xs text-gray-600"
-                                            >住所</label
-                                        >
-                                        <input
-                                            type="text"
-                                            id="recipientAddressInput"
-                                            class="w-full border rounded p-1.5 text-sm"
-                                            placeholder="〇〇県〇〇市..."
-                                            oninput="updateCurrentData('recipientAddress', this.value)"
-                                        />
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-xs text-gray-600"
-                                        >建物名など</label
-                                    >
-                                    <input
-                                        type="text"
-                                        id="recipientAddress2Input"
-                                        class="w-full border rounded p-1.5 text-sm"
-                                        placeholder="〇〇ビル 2F"
-                                        oninput="updateCurrentData('recipientAddress2', this.value)"
-                                    />
-                                </div>
-                                <div>
-                                    <label class="block text-xs text-gray-600">
-                                        郵送用宛名
-                                        <span class="text-gray-400 font-normal"
-                                            >(空欄時は下の名称を使用)</span
-                                        >
-                                    </label>
-                                    <input
-                                        type="text"
-                                        id="mailRecipientNameInput"
-                                        class="w-full border rounded p-1.5 text-sm"
-                                        placeholder="郵送先の会社名・氏名"
-                                        oninput="updateCurrentData('mailRecipientName', this.value)"
-                                    />
-                                </div>
-                            </div>
-
-                            <div class="flex gap-2">
-                                <div class="flex-grow">
-                                    <label class="block text-sm text-gray-600"
-                                        >相手先名 (会社名・氏名)</label
-                                    >
-                                    <input
-                                        type="text"
-                                        id="recipientNameInput"
-                                        class="w-full border rounded p-2"
-                                        placeholder="相手先名"
-                                        oninput="updateCurrentData('recipientName', this.value)"
-                                    />
-                                    <div class="flex flex-wrap gap-2 mt-2">
-                                        <button
-                                            onclick="addRecipientText(' 株式会社')"
-                                            class="text-xs bg-gray-100 border hover:bg-gray-200 px-3 py-1 rounded text-gray-700"
-                                        >
-                                            株式会社
-                                        </button>
-                                        <button
-                                            onclick="addRecipientText(' 有限会社')"
-                                            class="text-xs bg-gray-100 border hover:bg-gray-200 px-3 py-1 rounded text-gray-700"
-                                        >
-                                            有限会社
-                                        </button>
-                                        <button
-                                            onclick="addRecipientText(' 合同会社')"
-                                            class="text-xs bg-gray-100 border hover:bg-gray-200 px-3 py-1 rounded text-gray-700"
-                                        >
-                                            合同会社
-                                        </button>
-                                    </div>
-                                </div>
-                                <div class="w-24">
-                                    <label class="block text-sm text-gray-600"
-                                        >敬称</label
-                                    >
-                                    <select
-                                        id="honorificInput"
-                                        class="w-full border rounded p-2"
-                                        onchange="updateCurrentData('honorific', this.value)"
-                                    >
-                                        <option value="御中">御中</option>
-                                        <option value="様">様</option>
-                                        <option value="殿">殿</option>
-                                        <option value="">(なし)</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div>
-                                <label class="block text-sm text-gray-600"
-                                    >件名 (例: 御歳暮用精肉詰め合わせ)</label
-                                >
-                                <input
-                                    type="text"
-                                    id="subjectInput"
-                                    class="w-full border rounded p-2"
-                                    placeholder="任意の件名を入力"
-                                    oninput="updateCurrentData('subject', this.value)"
-                                />
-                            </div>
-                        </div>
-
-                        <div class="space-y-4">
-                            <h3 class="font-bold text-gray-500 border-b pb-2">
-                                発行者情報
-                            </h3>
-                            <div
-                                class="bg-gray-50 p-4 rounded text-sm text-gray-600 flex justify-between items-start min-h-[160px]"
-                            >
-                                <div class="space-y-1 w-full">
-                                    <div
-                                        id="dispSenderName"
-                                        class="font-bold text-lg text-gray-800 min-h-[1.5em]"
-                                    >
-                                        ---
-                                    </div>
-                                    <div
-                                        id="dispSenderRegNumber"
-                                        class="min-h-[1em]"
-                                    ></div>
-                                    <div
-                                        id="dispSenderAddress"
-                                        class="min-h-[1em]"
-                                    ></div>
-                                    <div
-                                        id="dispSenderTelFax"
-                                        class="min-h-[1em]"
-                                    ></div>
-                                </div>
-                                <div class="flex-shrink-0 opacity-50">
-                                    <img
-                                        id="editHankoImg"
-                                        src=""
-                                        alt="社印"
-                                        class="w-16 h-16 object-contain hidden"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div
-                        class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 bg-gray-50 p-4 rounded"
-                    >
-                        <div>
-                            <label class="block text-sm text-gray-600 mb-1"
-                                >伝票番号 (No.)</label
-                            >
-                            <input
-                                type="text"
-                                id="idInput"
-                                class="w-full border rounded p-2 bg-white font-mono"
-                                oninput="updateCurrentData('id', this.value)"
-                            />
-                        </div>
-                        <div>
-                            <label
-                                id="dateLabelEdit"
-                                class="block text-sm text-gray-600 mb-1"
-                                >発行日</label
-                            >
-                            <input
-                                type="date"
-                                id="dateInput"
-                                class="w-full border rounded p-2 bg-white"
-                                oninput="updateCurrentData('date', this.value)"
-                            />
-                        </div>
-                        <div id="dueDateArea">
-                            <label
-                                id="dueDateLabelEdit"
-                                class="block text-sm text-gray-600 mb-1"
-                                >お支払期限</label
-                            >
-                            <div class="flex gap-2">
-                                <input
-                                    type="date"
-                                    id="dueDateInput"
-                                    class="w-full border rounded p-2 bg-white flex-grow"
-                                    oninput="updateCurrentData('dueDate', this.value)"
-                                />
-                            </div>
-                            <div class="flex gap-2 mt-2">
-                                <button
-                                    onclick="setDueDate('2weeks')"
-                                    class="text-xs bg-white border border-gray-300 px-2 py-1 rounded hover:bg-gray-100"
-                                >
-                                    2週間後
-                                </button>
-                                <button
-                                    onclick="setDueDate('nextMonthEnd')"
-                                    class="text-xs bg-white border border-gray-300 px-2 py-1 rounded hover:bg-gray-100"
-                                >
-                                    翌月末
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mb-8">
-                        <h3 class="font-bold text-gray-500 border-b pb-2 mb-4">
-                            明細内容
-                        </h3>
-
-                        <div
-                            class="space-y-2 mb-4 p-3 bg-blue-50 rounded border border-blue-100"
-                        >
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span
-                                    class="text-xs font-bold text-blue-800 w-16"
-                                    >行追加:</span
-                                >
-                                <button
-                                    onclick="addItem()"
-                                    class="text-xs bg-white border border-blue-300 text-blue-700 px-2 py-1 rounded hover:bg-blue-100 flex items-center gap-1"
-                                >
-                                    <i data-lucide="plus" class="w-3 h-3"></i>
-                                    空行追加
-                                </button>
-                                <button
-                                    onclick="addItemWithData('送料', '', 0.10)"
-                                    class="text-xs bg-white border border-blue-300 text-blue-700 px-2 py-1 rounded hover:bg-blue-100 flex items-center gap-1"
-                                >
-                                    <i data-lucide="truck" class="w-3 h-3"></i>
-                                    送料
-                                </button>
-                            </div>
-
-                            <div
-                                class="flex flex-wrap items-center gap-2 border-t border-blue-100 pt-2"
-                            >
-                                <span
-                                    class="text-xs font-bold text-red-800 w-16"
-                                    >値引き:</span
-                                >
-                                <button
-                                    onclick="addDynamicDiscountItem()"
-                                    class="text-xs bg-red-50 border border-red-300 text-red-700 px-2 py-1 rounded hover:bg-red-100 flex items-center gap-1"
-                                >
-                                    <i
-                                        data-lucide="percent"
-                                        class="w-3 h-3"
-                                    ></i>
-                                    値引き（％）
-                                </button>
-                                <button
-                                    onclick="addFixedDiscountItem()"
-                                    class="text-xs bg-red-50 border border-red-300 text-red-700 px-2 py-1 rounded hover:bg-red-100 flex items-center gap-1 ml-2"
-                                >
-                                    <i
-                                        data-lucide="minus-circle"
-                                        class="w-3 h-3"
-                                    ></i>
-                                    値引き（金額）
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- 明細リストコンテナ -->
-                        <div class="space-y-2" id="itemsContainer"></div>
-
-                        <div
-                            class="flex flex-col md:flex-row justify-between items-center mt-4 gap-4"
-                        >
-                            <button
-                                onclick="addItem()"
-                                class="flex items-center gap-2 text-blue-600 hover:text-blue-800 font-medium w-full md:w-auto justify-center md:justify-start"
-                            >
-                                <i data-lucide="plus" class="w-4 h-4"></i>
-                                行を追加
-                            </button>
-                            <div
-                                class="bg-gray-800 text-white px-6 py-2 rounded-lg shadow-lg flex items-center gap-4 w-full md:w-auto justify-between md:justify-end"
-                            >
-                                <span class="text-xs text-gray-300"
-                                    >現在の合計金額 (税込)</span
-                                >
-                                <span
-                                    class="text-2xl font-bold"
-                                    id="editorTotalDisplay"
-                                    >¥0</span
-                                >
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
-                        <div>
-                            <label class="block text-sm text-gray-600"
-                                >備考 (お客様に表示されます)</label
-                            >
-                            <textarea
-                                id="notesInput"
-                                class="w-full border rounded p-2 h-24"
-                                oninput="updateCurrentData('notes', this.value)"
-                            ></textarea>
-
-                            <div
-                                class="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded"
-                            >
-                                <label
-                                    class="block text-sm font-bold text-yellow-800 mb-1"
-                                >
-                                    <i
-                                        data-lucide="sticky-note"
-                                        class="w-3 h-3 inline mr-1"
-                                    ></i
-                                    >スタッフメモ (印刷されません)
-                                </label>
-                                <textarea
-                                    id="staffMemoInput"
-                                    class="w-full border border-yellow-300 rounded p-2 h-16 text-sm"
-                                    placeholder="社内用メモ..."
-                                    oninput="updateCurrentData('staffMemo', this.value)"
-                                ></textarea>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-sm text-gray-600"
-                                >振込先情報 (請求書に表示)</label
-                            >
-                            <textarea
-                                id="bankInfoInput"
-                                class="w-full border rounded p-2 h-24 text-sm font-mono"
-                                oninput="updateCurrentData('bankInfo', this.value)"
-                            ></textarea>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Preview View Wrapper for Scaling -->
-                <div id="previewContainerWrapper" class="no-print">
-                    <div
-                        id="previewView"
-                        class="p-12 bg-white hidden print:block text-sm text-gray-800 relative mx-auto"
-                    ></div>
-                </div>
+              <div class="flex items-center gap-2 mb-3">
+                <i
+                  data-lucide="settings"
+                  class="w-5 h-5 text-blue-600"
+                ></i>
+                <span class="font-bold text-blue-800"
+                  >計算設定</span
+                >
+              </div>
+              <div class="flex gap-4 pt-1 flex-wrap">
+                <label
+                  class="flex items-center gap-2 cursor-pointer"
+                >
+                  <input
+                    type="radio"
+                    name="taxType"
+                    value="exclusive"
+                    checked
+                    onchange="handleTaxTypeChange()"
+                    class="w-4 h-4 text-blue-600"
+                  />
+                  <span class="font-medium">外税（税抜単価）</span>
+                </label>
+                <label
+                  class="flex items-center gap-2 cursor-pointer"
+                >
+                  <input
+                    type="radio"
+                    name="taxType"
+                    value="inclusive"
+                    onchange="handleTaxTypeChange()"
+                    class="w-4 h-4 text-blue-600"
+                  />
+                  <span class="font-medium">内税（税込単価）</span>
+                </label>
+              </div>
+              <div class="mt-2 text-xs text-blue-600">
+                ※値引きもこの設定に基づいて計算されます
+              </div>
             </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-8 mb-6">
+            <div class="space-y-4">
+              <h3 class="font-bold text-gray-500 border-b pb-2">
+                相手先情報
+              </h3>
+
+              <div
+                id="postalAddressArea"
+                class="hidden bg-orange-50 p-3 rounded border border-orange-200 mb-2 space-y-2"
+              >
+                <div
+                  class="text-xs font-bold text-orange-800 flex items-center gap-1"
+                >
+                  <i data-lucide="mail" class="w-3 h-3"></i>
+                  郵送用宛先（窓付き封筒対応）
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div class="col-span-1">
+                    <label
+                      class="block text-xs text-gray-600"
+                      >郵便番号</label
+                    >
+                    <input
+                      type="text"
+                      id="recipientZipInput"
+                      class="w-full border rounded p-1.5 text-sm"
+                      placeholder="123-4567"
+                      oninput="updateCurrentData('recipientZip', this.value)"
+                    />
+                  </div>
+                  <div class="col-span-2">
+                    <label
+                      class="block text-xs text-gray-600"
+                      >住所</label
+                    >
+                    <input
+                      type="text"
+                      id="recipientAddressInput"
+                      class="w-full border rounded p-1.5 text-sm"
+                      placeholder="〇〇県〇〇市..."
+                      oninput="updateCurrentData('recipientAddress', this.value)"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-600"
+                    >建物名など</label
+                  >
+                  <input
+                    type="text"
+                    id="recipientAddress2Input"
+                    class="w-full border rounded p-1.5 text-sm"
+                    placeholder="〇〇ビル 2F"
+                    oninput="updateCurrentData('recipientAddress2', this.value)"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-600">
+                    郵送用宛名
+                    <span class="text-gray-400 font-normal"
+                      >(空欄時は下の名称を使用)</span
+                    >
+                  </label>
+                  <input
+                    type="text"
+                    id="mailRecipientNameInput"
+                    class="w-full border rounded p-1.5 text-sm"
+                    placeholder="郵送先の会社名・氏名"
+                    oninput="updateCurrentData('mailRecipientName', this.value)"
+                  />
+                </div>
+              </div>
+
+              <div class="flex gap-2 flex-wrap">
+                <div class="flex-grow min-w-[240px]">
+                  <label class="block text-sm text-gray-600"
+                    >相手先名 (会社名・氏名)</label
+                  >
+                  <input
+                    type="text"
+                    id="recipientNameInput"
+                    class="w-full border rounded p-2"
+                    placeholder="相手先名"
+                    oninput="updateCurrentData('recipientName', this.value)"
+                  />
+                  <div class="flex flex-wrap gap-2 mt-2">
+                    <button
+                      onclick="addRecipientText(' 株式会社')"
+                      class="text-xs bg-gray-100 border hover:bg-gray-200 px-3 py-1 rounded text-gray-700"
+                    >
+                      株式会社
+                    </button>
+                    <button
+                      onclick="addRecipientText(' 有限会社')"
+                      class="text-xs bg-gray-100 border hover:bg-gray-200 px-3 py-1 rounded text-gray-700"
+                    >
+                      有限会社
+                    </button>
+                    <button
+                      onclick="addRecipientText(' 合同会社')"
+                      class="text-xs bg-gray-100 border hover:bg-gray-200 px-3 py-1 rounded text-gray-700"
+                    >
+                      合同会社
+                    </button>
+                  </div>
+                </div>
+                <div class="w-24">
+                  <label class="block text-sm text-gray-600"
+                    >敬称</label
+                  >
+                  <select
+                    id="honorificInput"
+                    class="w-full border rounded p-2"
+                    onchange="updateCurrentData('honorific', this.value)"
+                  >
+                    <option value="御中">御中</option>
+                    <option value="様">様</option>
+                    <option value="殿">殿</option>
+                    <option value="">(なし)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-600"
+                  >件名 (例: 御歳暮用精肉詰め合わせ)</label
+                >
+                <input
+                  type="text"
+                  id="subjectInput"
+                  class="w-full border rounded p-2"
+                  placeholder="任意の件名を入力"
+                  oninput="updateCurrentData('subject', this.value)"
+                />
+              </div>
+            </div>
+
+            <div class="space-y-4">
+              <h3 class="font-bold text-gray-500 border-b pb-2">
+                発行者情報
+              </h3>
+              <div
+                class="bg-gray-50 p-4 rounded text-sm text-gray-600 flex justify-between items-start min-h-[160px]"
+              >
+                <div class="space-y-1 w-full">
+                  <div
+                    id="dispSenderName"
+                    class="font-bold text-lg text-gray-800 min-h-[1.5em]"
+                  >
+                    ---
+                  </div>
+                  <div
+                    id="dispSenderRegNumber"
+                    class="min-h-[1em]"
+                  ></div>
+                  <div
+                    id="dispSenderAddress"
+                    class="min-h-[1em]"
+                  ></div>
+                  <div
+                    id="dispSenderTelFax"
+                    class="min-h-[1em]"
+                  ></div>
+                </div>
+                <div class="flex-shrink-0 opacity-50">
+                  <img
+                    id="editHankoImg"
+                    src=""
+                    alt="社印"
+                    class="w-16 h-16 object-contain hidden"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="grid md:grid-cols-3 gap-4 mb-8 bg-gray-50 p-4 rounded"
+          >
+            <div>
+              <label class="block text-sm text-gray-600 mb-1"
+                >伝票番号 (No.)</label
+              >
+              <input
+                type="text"
+                id="idInput"
+                class="w-full border rounded p-2 bg-white font-mono"
+                oninput="updateCurrentData('id', this.value)"
+              />
+            </div>
+            <div>
+              <label
+                id="dateLabelEdit"
+                class="block text-sm text-gray-600 mb-1"
+                >発行日</label
+              >
+              <input
+                type="date"
+                id="dateInput"
+                class="w-full border rounded p-2 bg-white"
+                oninput="updateCurrentData('date', this.value)"
+              />
+            </div>
+            <div id="dueDateArea">
+              <label
+                id="dueDateLabelEdit"
+                class="block text-sm text-gray-600 mb-1"
+                >お支払期限</label
+              >
+              <div class="flex gap-2">
+                <input
+                  type="date"
+                  id="dueDateInput"
+                  class="w-full border rounded p-2 bg-white flex-grow"
+                  oninput="updateCurrentData('dueDate', this.value)"
+                />
+              </div>
+              <div class="flex gap-2 mt-2 flex-wrap">
+                <button
+                  onclick="setDueDate('2weeks')"
+                  class="text-xs bg-white border border-gray-300 px-2 py-1 rounded hover:bg-gray-100"
+                >
+                  2週間後
+                </button>
+                <button
+                  onclick="setDueDate('nextMonthEnd')"
+                  class="text-xs bg-white border border-gray-300 px-2 py-1 rounded hover:bg-gray-100"
+                >
+                  翌月末
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-8">
+            <h3 class="font-bold text-gray-500 border-b pb-2 mb-4">
+              明細内容
+            </h3>
+
+            <div
+              class="space-y-2 mb-4 p-3 bg-blue-50 rounded border border-blue-100"
+            >
+              <div class="flex flex-wrap items-center gap-2">
+                <span
+                  class="text-xs font-bold text-blue-800 w-16"
+                  >行追加:</span
+                >
+                <button
+                  onclick="addItem()"
+                  class="text-xs bg-white border border-blue-300 text-blue-700 px-2 py-1 rounded hover:bg-blue-100 flex items-center gap-1"
+                >
+                  <i data-lucide="plus" class="w-3 h-3"></i>
+                  空行追加
+                </button>
+                <button
+                  onclick="addItemWithData('送料', '', 0.1)"
+                  class="text-xs bg-white border border-blue-300 text-blue-700 px-2 py-1 rounded hover:bg-blue-100 flex items-center gap-1"
+                >
+                  <i data-lucide="truck" class="w-3 h-3"></i>
+                  送料
+                </button>
+              </div>
+
+              <div
+                class="flex flex-wrap items-center gap-2 border-t border-blue-100 pt-2"
+              >
+                <span
+                  class="text-xs font-bold text-red-800 w-16"
+                  >値引き:</span
+                >
+                <button
+                  onclick="addDynamicDiscountItem()"
+                  class="text-xs bg-red-50 border border-red-300 text-red-700 px-2 py-1 rounded hover:bg-red-100 flex items-center gap-1"
+                >
+                  <i
+                    data-lucide="percent"
+                    class="w-3 h-3"
+                  ></i>
+                  値引き（％）
+                </button>
+                <button
+                  onclick="addFixedDiscountItem()"
+                  class="text-xs bg-red-50 border border-red-300 text-red-700 px-2 py-1 rounded hover:bg-red-100 flex items-center gap-1 ml-2"
+                >
+                  <i
+                    data-lucide="minus-circle"
+                    class="w-3 h-3"
+                  ></i>
+                  値引き（金額）
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-2" id="itemsContainer"></div>
+
+            <div
+              class="flex justify-between items-center mt-4 flex-wrap gap-3"
+            >
+              <button
+                onclick="addItem()"
+                class="flex items-center gap-2 text-blue-600 hover:text-blue-800 font-medium"
+              >
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                行を追加
+              </button>
+              <div
+                class="bg-gray-800 text-white px-6 py-2 rounded-lg shadow-lg flex items-center gap-4"
+              >
+                <span class="text-xs text-gray-300"
+                  >現在の合計金額 (税込)</span
+                >
+                <span
+                  class="text-2xl font-bold"
+                  id="editorTotalDisplay"
+                  >¥0</span
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-8 mt-8">
+            <div>
+              <label class="block text-sm text-gray-600"
+                >備考 (お客様に表示されます)</label
+              >
+              <textarea
+                id="notesInput"
+                class="w-full border rounded p-2 h-24"
+                oninput="updateCurrentData('notes', this.value)"
+              ></textarea>
+
+              <div
+                class="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded"
+              >
+                <label
+                  class="block text-sm font-bold text-yellow-800 mb-1"
+                >
+                  <i
+                    data-lucide="sticky-note"
+                    class="w-3 h-3 inline mr-1"
+                  ></i
+                  >スタッフメモ (印刷されません)
+                </label>
+                <textarea
+                  id="staffMemoInput"
+                  class="w-full border border-yellow-300 rounded p-2 h-16 text-sm"
+                  placeholder="社内用メモ..."
+                  oninput="updateCurrentData('staffMemo', this.value)"
+                ></textarea>
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm text-gray-600"
+                >振込先情報 (請求書に表示)</label
+              >
+              <textarea
+                id="bankInfoInput"
+                class="w-full border rounded p-2 h-24 text-sm font-mono"
+                oninput="updateCurrentData('bankInfo', this.value)"
+              ></textarea>
+            </div>
+          </div>
         </div>
 
-        <script>
-            // --- 汎用化データ管理 ---
-            const STORAGE_KEY_CONFIG = "generic_invoice_config_v1";
-            const STORAGE_KEY_DOC = "generic_invoice_doc_v1";
+        <div
+          id="previewView"
+          class="p-12 bg-white hidden print:block text-sm text-gray-800 relative"
+        ></div>
+      </div>
+    </div>
 
-            let appConfig = {
-                senders: [],
-            };
+    <script>
+      // --- 汎用化データ管理 ---
+      // localStorageキー
+      const STORAGE_KEY_CONFIG = "generic_invoice_config_v1";
+      const STORAGE_KEY_DOC = "generic_invoice_doc_v1";
 
-            const DOC_TYPES = {
-                quote: { label: "見積書", color: "bg-orange-600" },
-                delivery: { label: "納品書", color: "bg-emerald-600" },
-                invoice: { label: "請求書", color: "bg-blue-600" },
-                invoice_mail: { label: "請求書（郵送）", color: "bg-cyan-600" },
-                receipt: { label: "領収書", color: "bg-slate-700" },
-                receipt_mail: {
-                    label: "領収書（郵送）",
-                    color: "bg-indigo-600",
-                },
-            };
+      // 設定データ（発行元リスト）
+      let appConfig = {
+        senders: [], // { name, displayName, regNumber, address, telFax, bankInfo, hankoBase64 }
+      };
 
-            // --- ファイル名生成 ---
-            function generateFileName(type) {
-                const d = getCurrentData();
-                const now = new Date();
-                let recName = d.recipientName || "無記名";
-                recName = recName.replace(/[\\/:*?"<>|]/g, "_");
+      // ドキュメントタイプ定義
+      const DOC_TYPES = {
+        quote: { label: "見積書", color: "bg-orange-600" },
+        delivery: { label: "納品書", color: "bg-emerald-600" },
+        invoice: { label: "請求書", color: "bg-blue-600" },
+        invoice_mail: { label: "請求書（郵送）", color: "bg-cyan-600" },
+        receipt: { label: "領収書", color: "bg-slate-700" },
+        receipt_mail: {
+          label: "領収書（郵送）",
+          color: "bg-indigo-600",
+        },
+      };
 
-                if (type === "json") {
-                    const ymd =
-                        now.getFullYear().toString() +
-                        (now.getMonth() + 1).toString().padStart(2, "0") +
-                        now.getDate().toString().padStart(2, "0");
-                    const hm =
-                        now.getHours().toString().padStart(2, "0") +
-                        now.getMinutes().toString().padStart(2, "0");
-                    return `${recName}_${ymd}_${hm}.json`;
-                } else if (type === "pdf") {
-                    let dateStr = "";
-                    if (d.date) {
-                        dateStr = d.date.replace(/-/g, "");
-                    } else {
-                        dateStr =
-                            now.getFullYear().toString() +
-                            (now.getMonth() + 1).toString().padStart(2, "0") +
-                            now.getDate().toString().padStart(2, "0");
-                    }
-                    const title = DOC_TYPES[appState.currentDocType].label;
-                    return `${recName}_${dateStr}_${title}`;
-                }
-                return "data";
-            }
+      // --- ファイル名生成ヘルパー ---
+      function generateFileName(type) {
+        const d = getCurrentData();
+        const now = new Date();
 
-            function generateId() {
-                const now = new Date();
-                const ymd =
-                    now.getFullYear().toString() +
-                    (now.getMonth() + 1).toString().padStart(2, "0") +
-                    now.getDate().toString().padStart(2, "0");
-                const hm =
-                    now.getHours().toString().padStart(2, "0") +
-                    now.getMinutes().toString().padStart(2, "0");
-                return `No.${ymd}-${hm}`;
-            }
+        // 相手先名 (ない場合は「無記名」)
+        let recName = d.recipientName || "無記名";
+        // ファイル名に使えない文字をアンダースコアに置換
+        recName = recName.replace(/[\\/:*?"<>|]/g, "_");
 
-            function createInitialDocData() {
-                return {
-                    id: generateId(),
-                    date: new Date().toISOString().split("T")[0],
-                    dueDate: new Date(
-                        new Date().setDate(new Date().getDate() + 14)
-                    )
-                        .toISOString()
-                        .split("T")[0],
-                    senderName: "",
-                    senderRegNumber: "",
-                    senderAddress: "",
-                    senderTelFax: "",
-                    bankInfo: "",
-                    hankoImage: null,
-                    recipientName: "",
-                    mailRecipientName: "",
-                    recipientZip: "",
-                    recipientAddress: "",
-                    recipientAddress2: "",
-                    honorific: "様",
-                    subject: "",
-                    notes: "",
-                    staffMemo: "",
-                    taxType: "exclusive",
-                    items: [
-                        {
-                            id: 1,
-                            name: "",
-                            quantity: "",
-                            price: "",
-                            taxRate: 0.1,
-                            discountType: null,
-                        },
-                    ],
-                };
-            }
+        if (type === "json") {
+          const ymd =
+            now.getFullYear().toString() +
+            (now.getMonth() + 1).toString().padStart(2, "0") +
+            now.getDate().toString().padStart(2, "0");
+          const hm =
+            now.getHours().toString().padStart(2, "0") +
+            now.getMinutes().toString().padStart(2, "0");
+          return `${recName}_${ymd}_${hm}.json`;
+        } else if (type === "pdf") {
+          let dateStr = "";
+          if (d.date) {
+            dateStr = d.date.replace(/-/g, "");
+          } else {
+            dateStr =
+              now.getFullYear().toString() +
+              (now.getMonth() + 1).toString().padStart(2, "0") +
+              now.getDate().toString().padStart(2, "0");
+          }
+          const title = DOC_TYPES[appState.currentDocType].label;
+          return `${recName}_${dateStr}_${title}`;
+        }
+        return "data";
+      }
 
-            let appState = {
-                docData: createInitialDocData(),
-                currentDocType: "invoice",
-                latestGrandTotal: 0,
-                isCopy: false,
-                isPreview: false, // PCでのプレビュー表示状態
-                printHistory: {},
-            };
+      function generateId() {
+        const now = new Date();
+        const ymd =
+          now.getFullYear().toString() +
+          (now.getMonth() + 1).toString().padStart(2, "0") +
+          now.getDate().toString().padStart(2, "0");
+        const hm =
+          now.getHours().toString().padStart(2, "0") +
+          now.getMinutes().toString().padStart(2, "0");
+        return `No.${ymd}-${hm}`;
+      }
 
-            function getCurrentData() {
-                return appState.docData;
-            }
+      function createInitialDocData() {
+        const today = new Date();
+        const dateStr = today.toISOString().split("T")[0];
+        const due = new Date(today);
+        due.setDate(due.getDate() + 14);
+        const dueStr = due.toISOString().split("T")[0];
 
-            window.addEventListener("DOMContentLoaded", () => {
-                lucide.createIcons();
-                loadConfig();
-                loadState();
+        return {
+          id: generateId(),
+          date: dateStr,
+          dueDate: dueStr,
 
-                // スマホの場合はデフォルトでプレビューを表示状態にする（CSSで下に配置）
-                if (window.innerWidth <= 768) {
-                    appState.isPreview = true;
-                    document
-                        .getElementById("previewView")
-                        .classList.remove("hidden");
-                }
+          // 選択中の発行元情報
+          senderName: "",
+          senderRegNumber: "",
+          senderAddress: "",
+          senderTelFax: "",
+          bankInfo: "",
+          hankoImage: null,
 
-                if (appConfig.senders.length === 0) {
-                    appConfig.senders.push({
-                        displayName: "サンプル商事",
-                        name: "サンプル商事 株式会社",
-                        regNumber: "T1234567890123",
-                        address: "〒100-0001 東京都千代田区千代田1-1",
-                        telFax: "TEL: 03-1234-5678",
-                        bankInfo:
-                            "〇〇銀行 本店 普通 1234567\n口座名義: サンプルショウジ",
-                        hankoBase64: null,
-                    });
-                    saveConfig();
-                }
+          recipientName: "",
+          mailRecipientName: "",
+          recipientZip: "",
+          recipientAddress: "",
+          recipientAddress2: "",
+          honorific: "様",
+          subject: "",
+          notes: "",
+          staffMemo: "",
+          taxType: "exclusive",
+          items: [
+            {
+              id: 1,
+              name: "",
+              quantity: "",
+              price: "",
+              taxRate: 0.1,
+              discountType: null,
+            },
+          ],
+        };
+      }
 
-                renderDocTypeTabs();
-                renderSenderButtons();
+      let appState = {
+        docData: createInitialDocData(),
+        currentDocType: "invoice",
+        latestGrandTotal: 0,
+        isCopy: false,
+        isPreview: false,
+        printHistory: {},
+      };
 
-                const current = getCurrentData();
-                if (!current.senderName && appConfig.senders.length > 0) {
-                    applySenderData(0);
-                }
+      function getCurrentData() {
+        return appState.docData;
+      }
 
-                renderFormValues();
-                renderItems();
-                updateCalculations();
-                updatePreview();
-                setupDragAndDrop();
+      function isMobileView() {
+        return (
+          window.matchMedia &&
+          window.matchMedia("(max-width: 768px)").matches
+        );
+      }
 
-                document
-                    .getElementById("cfgHankoFile")
-                    .addEventListener("change", handleHankoFileSelect);
-            });
+      function debounce(fn, wait = 150) {
+        let t;
+        return (...args) => {
+          clearTimeout(t);
+          t = setTimeout(() => fn(...args), wait);
+        };
+      }
 
-            // --- 設定管理 ---
-            function loadConfig() {
-                try {
-                    const saved = localStorage.getItem(STORAGE_KEY_CONFIG);
-                    if (saved) appConfig = JSON.parse(saved);
-                } catch (e) {
-                    console.error(e);
-                }
-            }
-            function saveConfig() {
-                localStorage.setItem(
-                    STORAGE_KEY_CONFIG,
-                    JSON.stringify(appConfig)
-                );
-            }
+      function setText(id, text) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text ?? "";
+      }
 
-            function openSettingsModal() {
-                renderSenderList();
-                resetConfigForm();
-                document.getElementById("settingsModal").showModal();
-            }
-            function closeSettingsModal() {
-                document.getElementById("settingsModal").close();
-            }
+      function setValue(id, val) {
+        const el = document.getElementById(id);
+        if (el) el.value = val ?? "";
+      }
 
-            function renderSenderList() {
-                const container = document.getElementById("senderList");
-                container.innerHTML = "";
-                if (appConfig.senders.length === 0) {
-                    container.innerHTML =
-                        '<div class="text-sm text-gray-500">登録なし</div>';
-                    return;
-                }
-                appConfig.senders.forEach((sender, idx) => {
-                    const div = document.createElement("div");
-                    div.className =
-                        "flex justify-between items-center bg-gray-50 p-2 rounded border";
-                    div.innerHTML = `
-          <div>
-            <div class="font-bold text-sm">${
-                sender.displayName || sender.name
-            }</div>
-            <div class="text-xs text-gray-500">${sender.name}</div>
-          </div>
-          <div class="flex gap-2">
-            <button onclick="editSender(${idx})" class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">編集</button>
-            <button onclick="deleteSender(${idx})" class="text-xs bg-red-100 text-red-700 px-2 py-1 rounded">削除</button>
-          </div>
-        `;
-                    container.appendChild(div);
-                });
-            }
+      function formatCurrency(val) {
+        const n = Number(val) || 0;
+        return "¥" + n.toLocaleString("ja-JP");
+      }
 
-            function resetConfigForm() {
-                document.getElementById("editSenderIndex").value = "-1";
-                setValue("cfgDisplayName", "");
-                setValue("cfgName", "");
-                setValue("cfgRegNumber", "");
-                setValue("cfgAddress", "");
-                setValue("cfgTelFax", "");
-                setValue("cfgBankInfo", "");
-                setValue("cfgHankoBase64", "");
-                document.getElementById("cfgHankoFile").value = "";
-                document.getElementById("cfgHankoPreview").innerHTML =
-                    '<span class="text-xs text-gray-400">なし</span>';
-            }
+      window.addEventListener("DOMContentLoaded", () => {
+        lucide.createIcons();
+        loadConfig();
+        loadState();
 
-            function editSender(index) {
-                const sender = appConfig.senders[index];
-                document.getElementById("editSenderIndex").value = index;
-                setValue("cfgDisplayName", sender.displayName);
-                setValue("cfgName", sender.name);
-                setValue("cfgRegNumber", sender.regNumber);
-                setValue("cfgAddress", sender.address);
-                setValue("cfgTelFax", sender.telFax);
-                setValue("cfgBankInfo", sender.bankInfo);
-                setValue("cfgHankoBase64", sender.hankoBase64 || "");
+        // 初回起動時、発行元が一つもなければデモデータを入れておく
+        if (appConfig.senders.length === 0) {
+          appConfig.senders.push({
+            displayName: "サンプル商事",
+            name: "サンプル商事 株式会社",
+            regNumber: "T1234567890123",
+            address: "〒100-0001 東京都千代田区千代田1-1",
+            telFax: "TEL: 03-1234-5678",
+            bankInfo:
+              "〇〇銀行 本店 普通 1234567\n口座名義: サンプルショウジ",
+            hankoBase64: null,
+          });
+          saveConfig();
+        }
 
-                const preview = document.getElementById("cfgHankoPreview");
-                if (sender.hankoBase64) {
-                    preview.innerHTML = `<img src="${sender.hankoBase64}" class="w-full h-full object-contain">`;
-                } else {
-                    preview.innerHTML =
-                        '<span class="text-xs text-gray-400">なし</span>';
-                }
-            }
+        renderDocTypeTabs();
+        renderSenderButtons();
 
-            function deleteSender(index) {
-                if (!confirm("この発行元設定を削除しますか？")) return;
-                appConfig.senders.splice(index, 1);
-                saveConfig();
-                renderSenderList();
-                renderSenderButtons();
-            }
+        const current = getCurrentData();
+        if (!current.senderName && appConfig.senders.length > 0) {
+          applySenderData(0);
+        }
 
-            function saveSenderConfig() {
-                const name = document.getElementById("cfgName").value.trim();
-                const displayName = document
-                    .getElementById("cfgDisplayName")
-                    .value.trim();
-                if (!name || !displayName) {
-                    alert("ボタン表示名と会社名は必須です");
-                    return;
-                }
+        renderFormValues();
+        renderItems();
+        updateCalculations();
+        updatePreview();
+        setupDragAndDrop();
 
-                const senderData = {
-                    displayName: displayName,
-                    name: name,
-                    regNumber: document.getElementById("cfgRegNumber").value,
-                    address: document.getElementById("cfgAddress").value,
-                    telFax: document.getElementById("cfgTelFax").value,
-                    bankInfo: document.getElementById("cfgBankInfo").value,
-                    hankoBase64:
-                        document.getElementById("cfgHankoBase64").value,
-                };
+        // 社印画像選択
+        document
+          .getElementById("cfgHankoFile")
+          .addEventListener("change", handleHankoFileSelect);
 
-                const index = parseInt(
-                    document.getElementById("editSenderIndex").value
-                );
-                if (index >= 0) {
-                    appConfig.senders[index] = senderData;
-                } else {
-                    appConfig.senders.push(senderData);
-                }
-                saveConfig();
-                renderSenderList();
-                renderSenderButtons();
-                resetConfigForm();
-                alert("保存しました");
-            }
+        // 「控え」チェック
+        const copyCheck = document.getElementById("isCopyCheck");
+        if (copyCheck) {
+          copyCheck.addEventListener("change", (e) => {
+            appState.isCopy = e.target.checked;
+            updatePreview();
+            saveState();
+          });
+        }
 
-            function handleHankoFileSelect(event) {
-                const file = event.target.files[0];
-                if (!file) return;
+        // 画面幅が変わったらスマホ⇔PC表示切替に対応
+        window.addEventListener(
+          "resize",
+          debounce(() => {
+            renderItems();
+            updateCalculations();
+            if (appState.isPreview) updatePreview();
+          }, 200)
+        );
+      });
 
-                const reader = new FileReader();
-                reader.onload = function (e) {
-                    const base64 = e.target.result;
-                    document.getElementById("cfgHankoBase64").value = base64;
-                    document.getElementById(
-                        "cfgHankoPreview"
-                    ).innerHTML = `<img src="${base64}" class="w-full h-full object-contain">`;
-                };
-                reader.readAsDataURL(file);
-            }
-            function clearHankoImage() {
-                document.getElementById("cfgHankoBase64").value = "";
-                document.getElementById("cfgHankoFile").value = "";
-                document.getElementById("cfgHankoPreview").innerHTML =
-                    '<span class="text-xs text-gray-400">なし</span>';
-            }
+      // --- 設定管理 ---
+      function loadConfig() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_CONFIG);
+          if (saved) appConfig = JSON.parse(saved);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+      function saveConfig() {
+        localStorage.setItem(
+          STORAGE_KEY_CONFIG,
+          JSON.stringify(appConfig)
+        );
+      }
 
-            // --- メイン画面 ---
-            function renderSenderButtons() {
-                const container = document.getElementById(
-                    "senderButtonsContainer"
-                );
-                container.innerHTML = "";
+      function openSettingsModal() {
+        renderSenderList();
+        resetConfigForm();
+        document.getElementById("settingsModal").showModal();
+      }
+      function closeSettingsModal() {
+        document.getElementById("settingsModal").close();
+      }
 
-                if (appConfig.senders.length === 0) {
-                    container.innerHTML =
-                        '<div class="text-xs text-red-500 font-bold p-2">発行元情報がありません。<br>右上の[発行元管理]から追加してください。</div>';
-                    return;
-                }
-
-                const row = document.createElement("div");
-                row.className = "flex gap-2 flex-wrap";
-
-                appConfig.senders.forEach((sender, idx) => {
-                    const btn = document.createElement("button");
-                    const isSelected =
-                        getCurrentData().senderName === sender.name;
-                    btn.className = isSelected
-                        ? "flex-1 py-2 px-2 rounded text-xs font-bold transition-colors bg-green-600 text-white shadow-md border border-green-700"
-                        : "flex-1 py-2 px-2 rounded text-xs font-bold transition-colors bg-white border border-green-300 text-green-700 hover:bg-green-100";
-
-                    btn.textContent = sender.displayName;
-                    btn.onclick = () => applySenderData(idx);
-                    row.appendChild(btn);
-                });
-                container.appendChild(row);
-            }
-
-            function applySenderData(index) {
-                const sender = appConfig.senders[index];
-                if (!sender) return;
-                const current = getCurrentData();
-                current.senderName = sender.name;
-                current.senderRegNumber = sender.regNumber;
-                current.senderAddress = sender.address;
-                current.senderTelFax = sender.telFax;
-                current.bankInfo = sender.bankInfo;
-                current.hankoImage = sender.hankoBase64;
-                renderFormValues();
-                renderSenderButtons();
-                updatePreview();
-                saveState();
-            }
-
-            function saveState() {
-                try {
-                    localStorage.setItem(
-                        STORAGE_KEY_DOC,
-                        JSON.stringify(appState)
-                    );
-                } catch (e) {}
-            }
-            function loadState() {
-                try {
-                    const saved = localStorage.getItem(STORAGE_KEY_DOC);
-                    if (saved) {
-                        const parsed = JSON.parse(saved);
-                        if (parsed.docData)
-                            appState = { ...appState, ...parsed };
-                    }
-                } catch (e) {}
-                const check = document.getElementById("isCopyCheck");
-                if (check) check.checked = appState.isCopy;
-                const radios = document.getElementsByName("taxType");
-                for (const r of radios) {
-                    if (r.value === appState.docData.taxType) r.checked = true;
-                }
-            }
-
-            function updateCurrentData(key, value) {
-                getCurrentData()[key] = value;
-                updatePreview();
-                saveState();
-            }
-
-            function setDocType(type) {
-                appState.currentDocType = type;
-                renderFormValues();
-                renderItems();
-                updateCalculations();
-                renderDocTypeTabs();
-                updatePreview();
-                saveState();
-            }
-
-            function handleTaxTypeChange() {
-                getCurrentData().taxType = document.querySelector(
-                    'input[name="taxType"]:checked'
-                ).value;
-                updateCalculations();
-                renderItems();
-                saveState();
-            }
-
-            function renderDocTypeTabs() {
-                const container = document.getElementById("docTypeTabs");
-                container.innerHTML = "";
-                Object.entries(DOC_TYPES).forEach(([key, config]) => {
-                    const isSelected = appState.currentDocType === key;
-                    const btn = document.createElement("button");
-                    btn.className = `px-4 py-2 rounded-md text-sm font-bold transition-all flex items-center gap-2 ${
-                        isSelected
-                            ? `${config.color} text-white shadow-md ring-2 ring-offset-1 ring-gray-300`
-                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                    }`;
-                    btn.onclick = () => setDocType(key);
-                    btn.textContent = config.label;
-                    container.appendChild(btn);
-                });
-            }
-
-            function calculateTotals(items, taxType) {
-                let subtotal8_ex = 0,
-                    subtotal10_ex = 0,
-                    subtotal0 = 0;
-                let subtotal8_in = 0,
-                    subtotal10_in = 0;
-
-                items.forEach((item) => {
-                    const qty = Number(item.quantity) || 0;
-                    const prc = Number(item.price) || 0;
-                    const rate = Number(item.taxRate) || 0;
-                    const lineTotal = qty * prc;
-
-                    if (taxType === "exclusive") {
-                        if (rate === 0.08) subtotal8_ex += lineTotal;
-                        else if (rate === 0.1) subtotal10_ex += lineTotal;
-                        else subtotal0 += lineTotal;
-                    } else {
-                        if (rate === 0.08) subtotal8_in += lineTotal;
-                        else if (rate === 0.1) subtotal10_in += lineTotal;
-                        else subtotal0 += lineTotal;
-                    }
-                });
-
-                let tax8 = 0,
-                    tax10 = 0,
-                    net8 = 0,
-                    net10 = 0;
-                if (taxType === "exclusive") {
-                    tax8 = Math.floor(subtotal8_ex * 0.08);
-                    tax10 = Math.floor(subtotal10_ex * 0.1);
-                    net8 = subtotal8_ex;
-                    net10 = subtotal10_ex;
-                } else {
-                    tax8 = Math.floor((subtotal8_in * 8) / 108);
-                    tax10 = Math.floor((subtotal10_in * 10) / 110);
-                    net8 = subtotal8_in - tax8;
-                    net10 = subtotal10_in - tax10;
-                }
-                const grandTotal = net8 + net10 + subtotal0 + tax8 + tax10;
-                return {
-                    net8,
-                    net10,
-                    net0: subtotal0,
-                    tax8,
-                    tax10,
-                    grandTotal,
-                };
-            }
-
-            function updateCalculations() {
-                const d = getCurrentData();
-                let baseSubtotal = 0;
-                d.items.forEach((i) => {
-                    if (i.discountType !== "percent")
-                        baseSubtotal +=
-                            (Number(i.quantity) || 0) * (Number(i.price) || 0);
-                });
-                d.items.forEach((i) => {
-                    if (i.discountType === "percent" && i.percentRate) {
-                        i.price = -Math.floor(
-                            baseSubtotal * (i.percentRate / 100)
-                        );
-                    }
-                });
-                const res = calculateTotals(d.items, d.taxType);
-                appState.latestGrandTotal = res.grandTotal;
-                setText("editorTotalDisplay", formatCurrency(res.grandTotal));
-
-                d.items.forEach((i) => {
-                    const row = document.getElementById(`item-row-${i.id}`);
-                    if (row)
-                        row.querySelector(".line-total").textContent =
-                            formatCurrency(
-                                (Number(i.quantity) || 0) *
-                                    (Number(i.price) || 0)
-                            );
-                });
-                updatePreview();
-            }
-
-            // HTML生成ロジック変更：PC＝Grid, Mobile＝Card
-            function renderItems() {
-                const container = document.getElementById("itemsContainer");
-                container.innerHTML = "";
-                const d = getCurrentData();
-                const taxLabel =
-                    d.taxType === "exclusive" ? "税率(外税)" : "税率(内税)";
-
-                // PC用ヘッダー (スマホでは非表示)
-                const header = document.createElement("div");
-                header.className =
-                    "hidden md:grid md:grid-cols-12 md:gap-2 text-sm text-gray-500 mb-1 px-3";
-                header.innerHTML = `<div class="col-span-5">品目名</div><div class="col-span-1 text-center">数量</div><div class="col-span-2 text-right">単価</div><div class="col-span-2 text-center">${taxLabel}</div><div class="col-span-2 text-right">金額</div>`;
-                container.appendChild(header);
-
-                d.items.forEach((item) => {
-                    const div = document.createElement("div");
-                    div.id = `item-row-${item.id}`;
-                    // モバイル：カード型(vertical stack), PC：Grid
-                    div.className =
-                        "mobile-card flex flex-col md:grid md:grid-cols-12 md:gap-2 md:items-center md:bg-gray-50 md:p-2 md:rounded md:mb-2 md:shadow-none md:border-none";
-
-                    const isDiscount = !!item.discountType;
-                    const readOnly = isDiscount ? "readonly" : "";
-                    const style = isDiscount ? "bg-red-50 text-red-700" : "";
-
-                    div.innerHTML = `
-          <!-- 品目 -->
-          <div class="md:col-span-5 mb-2 md:mb-0">
-             <label class="mobile-label md:hidden">品目名</label>
-             <input type="text" value="${item.name}" oninput="updateItem(${
-                        item.id
-                    }, 'name', this.value)" class="w-full border rounded p-2 ${style}" placeholder="品目">
-          </div>
-          
-          <!-- 数量 & 単価 (スマホでは横並びに調整しても良いが、要件は縦1カラム推奨なので縦積み) -->
-          <div class="md:col-span-1 mb-2 md:mb-0">
-             <label class="mobile-label md:hidden">数量</label>
-             <input type="number" value="${
-                 item.quantity
-             }" oninput="updateItem(${
-                        item.id
-                    }, 'quantity', this.value)" class="w-full border rounded p-2 text-left md:text-center" ${readOnly}>
-          </div>
-          
-          <div class="md:col-span-2 mb-2 md:mb-0">
-             <label class="mobile-label md:hidden">単価</label>
-             <input type="number" value="${item.price}" oninput="updateItem(${
-                        item.id
-                    }, 'price', this.value)" class="w-full border rounded p-2 text-left md:text-right ${style}" ${
-                        item.discountType === "percent" ? "readonly" : ""
-                    }>
-          </div>
-          
-          <div class="md:col-span-2 flex flex-col md:block mb-2 md:mb-0">
-             <label class="mobile-label md:hidden">税率</label>
-             <select onchange="updateItem(${
-                 item.id
-             }, 'taxRate', this.value)" class="w-full border rounded p-2 text-sm bg-white">
-              <option value="0.08" ${
-                  item.taxRate == 0.08 ? "selected" : ""
-              }>8% (軽)</option>
-              <option value="0.10" ${
-                  item.taxRate == 0.1 ? "selected" : ""
-              }>10%</option>
-              <option value="0" ${
-                  item.taxRate == 0 ? "selected" : ""
-              }>非課税</option>
-             </select>
-          </div>
-          
-          <div class="md:col-span-2 flex items-center justify-between md:justify-end gap-2 mt-2 md:mt-0 pt-2 md:pt-0 border-t md:border-none border-gray-100">
-             <div class="flex items-center gap-2">
-                 <span class="mobile-label md:hidden mb-0 mr-2">小計:</span>
-                 <span class="font-mono line-total text-lg md:text-base ${
-                     isDiscount ? "text-red-600 font-bold" : ""
-                 }">${formatCurrency(0)}</span>
-             </div>
-             <button onclick="removeItem(${
-                 item.id
-             })" class="text-red-400 hover:text-red-600 bg-red-50 p-2 rounded md:bg-transparent md:p-0"><i data-lucide="trash-2" class="w-4 h-4"></i><span class="md:hidden text-xs ml-1 font-bold">削除</span></button>
-          </div>
-        `;
-                    container.appendChild(div);
-                });
-                lucide.createIcons();
-            }
-
-            function updateItem(id, field, val) {
-                const item = getCurrentData().items.find((i) => i.id === id);
-                if (item) {
-                    if (field === "taxRate") item[field] = parseFloat(val);
-                    else item[field] = val;
-                    updateCalculations();
-                    saveState();
-                }
-            }
-            function addItem() {
-                const d = getCurrentData();
-                const newId = d.items.length
-                    ? Math.max(...d.items.map((i) => i.id)) + 1
-                    : 1;
-                const rate = d.items.length
-                    ? d.items[d.items.length - 1].taxRate
-                    : 0.1;
-                d.items.push({
-                    id: newId,
-                    name: "",
-                    quantity: "1",
-                    price: "",
-                    taxRate: rate,
-                });
-                renderItems();
-                updateCalculations();
-                saveState();
-            }
-            function addItemWithData(name, price, rate) {
-                const d = getCurrentData();
-                const newId = d.items.length
-                    ? Math.max(...d.items.map((i) => i.id)) + 1
-                    : 1;
-                d.items.push({
-                    id: newId,
-                    name,
-                    quantity: "1",
-                    price,
-                    taxRate: rate,
-                });
-                renderItems();
-                updateCalculations();
-                saveState();
-            }
-            function removeItem(id) {
-                const d = getCurrentData();
-                d.items = d.items.filter((i) => i.id !== id);
-                renderItems();
-                updateCalculations();
-                saveState();
-            }
-            function addDynamicDiscountItem() {
-                const p = prompt("値引き(%)を入力", "10");
-                if (p) {
-                    const d = getCurrentData();
-                    const newId = d.items.length
-                        ? Math.max(...d.items.map((i) => i.id)) + 1
-                        : 1;
-                    d.items.push({
-                        id: newId,
-                        name: `値引き (${p}%)`,
-                        quantity: "1",
-                        price: 0,
-                        taxRate: 0.1,
-                        discountType: "percent",
-                        percentRate: parseFloat(p),
-                    });
-                    renderItems();
-                    updateCalculations();
-                    saveState();
-                }
-            }
-            function addFixedDiscountItem() {
-                const d = getCurrentData();
-                const newId = d.items.length
-                    ? Math.max(...d.items.map((i) => i.id)) + 1
-                    : 1;
-                d.items.push({
-                    id: newId,
-                    name: `値引き`,
-                    quantity: "1",
-                    price: "",
-                    taxRate: 0.1,
-                    discountType: "fixed",
-                });
-                renderItems();
-                updateCalculations();
-                saveState();
-            }
-
-            function renderFormValues() {
-                const d = getCurrentData();
-                const type = appState.currentDocType;
-                const postalArea = document.getElementById("postalAddressArea");
-                if (type.includes("mail")) {
-                    postalArea.classList.remove("hidden");
-                    setValue("recipientZipInput", d.recipientZip || "");
-                    setValue("recipientAddressInput", d.recipientAddress || "");
-                    setValue(
-                        "recipientAddress2Input",
-                        d.recipientAddress2 || ""
-                    );
-                    setValue(
-                        "mailRecipientNameInput",
-                        d.mailRecipientName || ""
-                    );
-                } else {
-                    postalArea.classList.add("hidden");
-                }
-                setText("dateLabelEdit", "発行日");
-                setText(
-                    "dueDateLabelEdit",
-                    type === "quote" ? "有効期限" : "お支払期限"
-                );
-                document
-                    .getElementById("dueDateArea")
-                    .classList.toggle(
-                        "hidden",
-                        type === "receipt" ||
-                            type === "receipt_mail" ||
-                            type === "delivery"
-                    );
-                setText("dispSenderName", d.senderName || "---");
-                setText(
-                    "dispSenderRegNumber",
-                    d.senderRegNumber ? `登録番号: ${d.senderRegNumber}` : ""
-                );
-                setText("dispSenderAddress", d.senderAddress || "");
-                setText("dispSenderTelFax", d.senderTelFax || "");
-                const img = document.getElementById("editHankoImg");
-                if (d.hankoImage) {
-                    img.src = d.hankoImage;
-                    img.classList.remove("hidden");
-                } else {
-                    img.classList.add("hidden");
-                }
-                setValue("bankInfoInput", d.bankInfo || "");
-                setValue("recipientNameInput", d.recipientName);
-                setValue("honorificInput", d.honorific);
-                setValue("subjectInput", d.subject);
-                setValue("idInput", d.id);
-                setValue("dateInput", d.date);
-                setValue("dueDateInput", d.dueDate);
-                setValue("notesInput", d.notes);
-                setValue("staffMemoInput", d.staffMemo || "");
-            }
-
-            function updatePreview() {
-                const d = getCurrentData();
-                const isCopy = appState.isCopy;
-                const type = appState.currentDocType;
-                const config = DOC_TYPES[type];
-                const res = calculateTotals(d.items, d.taxType);
-                const container = document.getElementById("previewView");
-                const isMail = type.includes("mail");
-
-                if (isMail) {
-                    container.classList.add(
-                        "mode-mail-preview",
-                        "bg-gray-100",
-                        "p-0"
-                    );
-                    container.classList.remove("p-12");
-                } else {
-                    container.classList.remove(
-                        "mode-mail-preview",
-                        "bg-gray-100",
-                        "p-0"
-                    );
-                    container.classList.add("p-12");
-                }
-
-                let itemsHtml = d.items
-                    .map((item) => {
-                        const qty = Number(item.quantity) || 0;
-                        const prc = Number(item.price) || 0;
-                        let displayTax =
-                            item.taxRate === 0.08
-                                ? "8%*"
-                                : item.taxRate === 0
-                                ? "-"
-                                : "10%";
-                        let style =
-                            item.discountType || prc < 0
-                                ? "text-red-600 font-bold"
-                                : "";
-                        let displayPrc = formatCurrency(prc).replace("￥", "");
-                        let displayTot = formatCurrency(qty * prc).replace(
-                            "￥",
-                            ""
-                        );
-                        if (
-                            prc === 0 &&
-                            item.price !== "" &&
-                            !item.discountType &&
-                            item.price == 0
-                        ) {
-                            displayPrc = "(サ)";
-                            displayTot = "(サ)";
-                            displayTax = "-";
-                        }
-                        return `<tr class="border-b border-gray-200">
-          <td class="py-3 pl-2 break-words whitespace-pre-wrap max-w-[250px]">${
-              item.name
-          }</td>
-          <td class="py-3 text-center align-top">${
-              item.discountType ? "" : item.quantity
-          }</td>
-          <td class="py-3 text-right align-top ${style}">${
-                            type === "delivery" ? "" : displayPrc
-                        }</td>
-          <td class="py-3 text-right align-top ${style}">${
-                            type === "delivery" ? "" : displayTot
-                        }</td>
-          <td class="py-3 text-center text-xs text-gray-500 align-top">${
-              type === "delivery" ? "" : displayTax
-          }</td>
-        </tr>`;
-                    })
-                    .join("");
-
-                const senderHtml = `
-        <div class="font-bold text-lg text-gray-800 mb-1">${d.senderName}</div>
-        <div class="text-gray-600 text-xs mb-1">${
-            d.senderRegNumber ? "登録番号: " + d.senderRegNumber : ""
-        }</div>
-        <div class="text-gray-600 text-xs mb-1">${d.senderAddress}</div>
-        <div class="text-gray-600 text-xs">${d.senderTelFax}</div>
+      function renderSenderList() {
+        const container = document.getElementById("senderList");
+        container.innerHTML = "";
+        if (appConfig.senders.length === 0) {
+          container.innerHTML =
+            '<div class="text-sm text-gray-500">登録なし</div>';
+          return;
+        }
+        appConfig.senders.forEach((sender, idx) => {
+          const div = document.createElement("div");
+          div.className =
+            "flex justify-between items-center bg-gray-50 p-2 rounded border";
+          div.innerHTML = `
+        <div>
+          <div class="font-bold text-sm">${
+            sender.displayName || sender.name
+          }</div>
+          <div class="text-xs text-gray-500">${sender.name}</div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="editSender(${idx})" class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">編集</button>
+          <button onclick="deleteSender(${idx})" class="text-xs bg-red-100 text-red-700 px-2 py-1 rounded">削除</button>
+        </div>
       `;
-                const hankoHtml = d.hankoImage
-                    ? `<img src="${d.hankoImage}" class="w-16 h-16 object-contain hanko-image">`
-                    : "";
+          container.appendChild(div);
+        });
+      }
 
-                if (isMail) {
-                    const mailName = d.mailRecipientName || d.recipientName;
-                    const isInv = type === "invoice_mail";
-                    container.innerHTML = `
-          <div class="mode-receipt-mail">
-            <div class="mail-page-container relative p-0 flex flex-col justify-end">
-              <div class="fold-guide fold-1"></div><div class="fold-guide fold-2"></div>
-              <div class="absolute top-[5mm] left-[20mm] w-[90mm] h-[40mm] flex flex-col justify-center z-10">
-                <div class="text-lg tracking-widest">〒${
-                    d.recipientZip || ""
-                }</div>
-                <div class="text-lg">${d.recipientAddress || ""}</div>
-                <div class="text-lg">${d.recipientAddress2 || ""}</div>
-                <div class="mt-2 text-xl font-bold border-b-2 border-gray-400 inline-block pb-1">
-                  ${mailName} <span class="text-sm font-normal ml-1">${
-                        d.honorific
-                    }</span>
-                </div>
-              </div>
-              <div class="w-full px-12 pb-20">
-                <div class="flex justify-between items-start border-b-2 border-gray-800 pb-4 mb-8">
-                  <div>
-                    <h1 class="text-3xl font-bold text-gray-900 tracking-widest mb-2">${
-                        config.label
-                    }${isCopy ? "（控え）" : ""}</h1>
-                    <div class="text-gray-500 text-xs">${
-                        isInv ? "INVOICE" : "RECEIPT"
-                    }</div>
-                  </div>
-                  <div class="flex justify-end items-center gap-4 text-right">
-                    <div>${senderHtml}</div><div class="flex-shrink-0">${hankoHtml}</div>
-                  </div>
-                </div>
-                <div class="flex justify-between mb-8">
-                  <div class="w-1/2 pr-8">
-                    <h2 class="text-xl font-bold mb-2 border-b border-gray-400 inline-block pb-1 w-full">${
-                        d.recipientName
-                    } ${d.honorific}</h2>
-                    <div class="text-md font-bold text-gray-800 border-b border-dotted border-gray-400 inline-block pb-1 mt-2 ${
-                        d.subject ? "" : "hidden"
-                    }">${d.subject}</div>
-                  </div>
-                  <div class="w-5/12 text-right space-y-2">
-                    <div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500">No.</span><span class="font-mono">${
-                        d.id
-                    }</span></div>
-                    <div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500">発行日</span><span>${d.date.replace(
-                        /-/g,
-                        "/"
-                    )}</span></div>
-                    ${
-                        isInv
-                            ? `<div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500 font-bold">期限</span><span class="font-bold">${d.dueDate.replace(
-                                  /-/g,
-                                  "/"
-                              )}</span></div>`
-                            : ""
-                    }
-                  </div>
-                </div>
-                ${
-                    !isInv
-                        ? '<div class="mb-6 text-center text-lg font-serif double-border pb-4">上記正に領収いたしました</div>'
-                        : ""
-                }
-                <div class="flex items-end justify-between bg-gray-100 p-4 rounded border border-gray-200 ${
-                    isInv ? "" : "double-border-red"
-                }">
-                   <span class="text-sm font-bold text-gray-600 mb-1">${
-                       isInv ? "ご請求金額" : "領収金額"
-                   }</span>
-                   <span class="text-3xl font-bold text-gray-900">${formatCurrency(
-                       res.grandTotal
-                   )} <span class="text-sm font-normal text-gray-500">(税込)</span></span>
-                </div>
-                ${
-                    isInv
-                        ? `<div class="mt-6 border-t border-gray-300 pt-4"><h3 class="font-bold text-xs text-gray-500 mb-1">お振込先</h3><p class="whitespace-pre-line text-gray-800 font-mono text-xs">${d.bankInfo}</p></div>`
-                        : ""
-                }
+      function resetConfigForm() {
+        document.getElementById("editSenderIndex").value = "-1";
+        setValue("cfgDisplayName", "");
+        setValue("cfgName", "");
+        setValue("cfgRegNumber", "");
+        setValue("cfgAddress", "");
+        setValue("cfgTelFax", "");
+        setValue("cfgBankInfo", "");
+        setValue("cfgHankoBase64", "");
+        document.getElementById("cfgHankoFile").value = "";
+        document.getElementById("cfgHankoPreview").innerHTML =
+          '<span class="text-xs text-gray-400">なし</span>';
+      }
+
+      function editSender(index) {
+        const sender = appConfig.senders[index];
+        document.getElementById("editSenderIndex").value = index;
+        setValue("cfgDisplayName", sender.displayName);
+        setValue("cfgName", sender.name);
+        setValue("cfgRegNumber", sender.regNumber);
+        setValue("cfgAddress", sender.address);
+        setValue("cfgTelFax", sender.telFax);
+        setValue("cfgBankInfo", sender.bankInfo);
+        setValue("cfgHankoBase64", sender.hankoBase64 || "");
+
+        const preview = document.getElementById("cfgHankoPreview");
+        if (sender.hankoBase64) {
+          preview.innerHTML = `<img src="${sender.hankoBase64}" class="w-full h-full object-contain">`;
+        } else {
+          preview.innerHTML =
+            '<span class="text-xs text-gray-400">なし</span>';
+        }
+      }
+
+      function deleteSender(index) {
+        if (!confirm("この発行元設定を削除しますか？")) return;
+        appConfig.senders.splice(index, 1);
+        saveConfig();
+        renderSenderList();
+        renderSenderButtons();
+      }
+
+      function saveSenderConfig() {
+        const name = document.getElementById("cfgName").value.trim();
+        const displayName = document
+          .getElementById("cfgDisplayName")
+          .value.trim();
+        if (!name || !displayName) {
+          alert("ボタン表示名と会社名は必須です");
+          return;
+        }
+
+        const senderData = {
+          displayName,
+          name,
+          regNumber: document.getElementById("cfgRegNumber").value,
+          address: document.getElementById("cfgAddress").value,
+          telFax: document.getElementById("cfgTelFax").value,
+          bankInfo: document.getElementById("cfgBankInfo").value,
+          hankoBase64: document.getElementById("cfgHankoBase64").value,
+        };
+
+        const index = parseInt(
+          document.getElementById("editSenderIndex").value
+        );
+        if (index >= 0) {
+          appConfig.senders[index] = senderData;
+        } else {
+          appConfig.senders.push(senderData);
+        }
+        saveConfig();
+        renderSenderList();
+        renderSenderButtons();
+        resetConfigForm();
+        alert("保存しました");
+      }
+
+      // ハンコ画像処理
+      function handleHankoFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const base64 = e.target.result;
+          document.getElementById("cfgHankoBase64").value = base64;
+          document.getElementById(
+            "cfgHankoPreview"
+          ).innerHTML = `<img src="${base64}" class="w-full h-full object-contain">`;
+        };
+        reader.readAsDataURL(file);
+      }
+      function clearHankoImage() {
+        document.getElementById("cfgHankoBase64").value = "";
+        document.getElementById("cfgHankoFile").value = "";
+        document.getElementById("cfgHankoPreview").innerHTML =
+          '<span class="text-xs text-gray-400">なし</span>';
+      }
+
+      // --- メイン画面ロジック ---
+      function renderSenderButtons() {
+        const container = document.getElementById(
+          "senderButtonsContainer"
+        );
+        container.innerHTML = "";
+
+        if (appConfig.senders.length === 0) {
+          container.innerHTML =
+            '<div class="text-xs text-red-500 font-bold p-2">発行元情報がありません。<br>右上の[発行元管理]から追加してください。</div>';
+          return;
+        }
+
+        const row = document.createElement("div");
+        row.className = "flex gap-2 flex-wrap";
+
+        appConfig.senders.forEach((sender, idx) => {
+          const btn = document.createElement("button");
+          const isSelected =
+            getCurrentData().senderName === sender.name;
+
+          btn.className = isSelected
+            ? "flex-1 py-2 px-2 rounded text-xs font-bold transition-colors bg-green-600 text-white shadow-md border border-green-700"
+            : "flex-1 py-2 px-2 rounded text-xs font-bold transition-colors bg-white border border-green-300 text-green-700 hover:bg-green-100";
+
+          btn.textContent = sender.displayName;
+          btn.onclick = () => applySenderData(idx);
+          row.appendChild(btn);
+        });
+        container.appendChild(row);
+      }
+
+      function applySenderData(index) {
+        const sender = appConfig.senders[index];
+        if (!sender) return;
+
+        const current = getCurrentData();
+        current.senderName = sender.name;
+        current.senderRegNumber = sender.regNumber;
+        current.senderAddress = sender.address;
+        current.senderTelFax = sender.telFax;
+        current.bankInfo = sender.bankInfo;
+        current.hankoImage = sender.hankoBase64;
+
+        renderFormValues();
+        renderSenderButtons();
+        updatePreview();
+        saveState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY_DOC,
+            JSON.stringify(appState)
+          );
+        } catch (e) {}
+      }
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_DOC);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed.docData)
+              appState = { ...appState, ...parsed };
+          }
+        } catch (e) {}
+
+        const check = document.getElementById("isCopyCheck");
+        if (check) check.checked = appState.isCopy;
+
+        const radios = document.getElementsByName("taxType");
+        for (const r of radios) {
+          if (r.value === appState.docData.taxType) r.checked = true;
+        }
+      }
+
+      function updateCurrentData(key, value) {
+        getCurrentData()[key] = value;
+        if (key === "date") {
+          // 発行日変更時、期限未入力なら自動で+14日にする
+          const d = new Date(value);
+          if (!isNaN(d.getTime())) {
+            const due = new Date(d);
+            due.setDate(due.getDate() + 14);
+            const dueStr = due.toISOString().split("T")[0];
+            setValue("dueDateInput", dueStr);
+            getCurrentData().dueDate = dueStr;
+          }
+        }
+        updatePreview();
+        saveState();
+      }
+
+      function setDocType(type) {
+        appState.currentDocType = type;
+        renderFormValues();
+        renderItems();
+        updateCalculations();
+        renderDocTypeTabs();
+        updatePreview();
+        saveState();
+      }
+
+      function handleTaxTypeChange() {
+        getCurrentData().taxType = document.querySelector(
+          'input[name="taxType"]:checked'
+        ).value;
+        updateCalculations();
+        renderItems();
+        saveState();
+      }
+
+      function renderDocTypeTabs() {
+        const container = document.getElementById("docTypeTabs");
+        container.innerHTML = "";
+        Object.entries(DOC_TYPES).forEach(([key, config]) => {
+          const isSelected = appState.currentDocType === key;
+          const btn = document.createElement("button");
+          btn.className = `px-4 py-2 rounded-md text-sm font-bold transition-all flex items-center gap-2 ${
+            isSelected
+              ? `${config.color} text-white shadow-md ring-2 ring-offset-1 ring-gray-300`
+              : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+          }`;
+          btn.onclick = () => setDocType(key);
+          btn.textContent = config.label;
+          container.appendChild(btn);
+        });
+      }
+
+      // 支払期限ショートカット
+      function setDueDate(mode) {
+        const base =
+          getCurrentData().date ||
+          new Date().toISOString().split("T")[0];
+        const d = new Date(base);
+        if (isNaN(d.getTime())) return;
+        let target = new Date(d);
+
+        if (mode === "2weeks") {
+          target.setDate(target.getDate() + 14);
+        } else if (mode === "nextMonthEnd") {
+          target.setMonth(target.getMonth() + 2, 0); // 翌月末
+        }
+        const iso = target.toISOString().split("T")[0];
+        setValue("dueDateInput", iso);
+        updateCurrentData("dueDate", iso);
+      }
+
+      // 相手先名ボタン
+      function addRecipientText(text) {
+        const input = document.getElementById("recipientNameInput");
+        if (!input) return;
+        input.value = (input.value || "") + text;
+        updateCurrentData("recipientName", input.value);
+      }
+
+      // 明細計算ロジック
+      function calculateTotals(items, taxType) {
+        let subtotal8_ex = 0,
+          subtotal10_ex = 0,
+          subtotal0 = 0;
+        let subtotal8_in = 0,
+          subtotal10_in = 0;
+
+        items.forEach((item) => {
+          const qty = Number(item.quantity) || 0;
+          const prc = Number(item.price) || 0;
+          const rate = Number(item.taxRate) || 0;
+          const lineTotal = qty * prc;
+
+          if (taxType === "exclusive") {
+            if (rate === 0.08) subtotal8_ex += lineTotal;
+            else if (rate === 0.1) subtotal10_ex += lineTotal;
+            else subtotal0 += lineTotal;
+          } else {
+            if (rate === 0.08) subtotal8_in += lineTotal;
+            else if (rate === 0.1) subtotal10_in += lineTotal;
+            else subtotal0 += lineTotal;
+          }
+        });
+
+        let tax8 = 0,
+          tax10 = 0,
+          net8 = 0,
+          net10 = 0;
+        if (taxType === "exclusive") {
+          tax8 = Math.floor(subtotal8_ex * 0.08);
+          tax10 = Math.floor(subtotal10_ex * 0.1);
+          net8 = subtotal8_ex;
+          net10 = subtotal10_ex;
+        } else {
+          tax8 = Math.floor((subtotal8_in * 8) / 108);
+          tax10 = Math.floor((subtotal10_in * 10) / 110);
+          net8 = subtotal8_in - tax8;
+          net10 = subtotal10_in - tax10;
+        }
+        const grandTotal = net8 + net10 + subtotal0 + tax8 + tax10;
+        return {
+          net8,
+          net10,
+          net0: subtotal0,
+          tax8,
+          tax10,
+          grandTotal,
+        };
+      }
+
+      function updateCalculations() {
+        const d = getCurrentData();
+        // パーセント値引き再計算
+        let baseSubtotal = 0;
+        d.items.forEach((i) => {
+          if (i.discountType !== "percent")
+            baseSubtotal +=
+              (Number(i.quantity) || 0) * (Number(i.price) || 0);
+        });
+        d.items.forEach((i) => {
+          if (i.discountType === "percent" && i.percentRate) {
+            i.price = -Math.floor(
+              baseSubtotal * (i.percentRate / 100)
+            );
+          }
+        });
+
+        const res = calculateTotals(d.items, d.taxType);
+        appState.latestGrandTotal = res.grandTotal;
+        setText("editorTotalDisplay", formatCurrency(res.grandTotal));
+
+        // 行合計表示更新
+        d.items.forEach((i) => {
+          const row = document.getElementById(`item-row-${i.id}`);
+          if (row) {
+            const lt = row.querySelector(".line-total");
+            if (lt) {
+              lt.textContent = formatCurrency(
+                (Number(i.quantity) || 0) * (Number(i.price) || 0)
+              );
+            }
+          }
+        });
+        updatePreview();
+      }
+
+      function renderItems() {
+        const container = document.getElementById("itemsContainer");
+        container.innerHTML = "";
+        const d = getCurrentData();
+        const taxLabel =
+          d.taxType === "exclusive" ? "税率(外税)" : "税率(内税)";
+
+        const mobile = isMobileView();
+
+        // PC表示：表形式
+        if (!mobile) {
+          const header = document.createElement("div");
+          header.className =
+            "grid grid-cols-12 gap-2 text-sm text-gray-500 mb-1 px-3";
+          header.innerHTML = `<div class="col-span-5">品目名</div><div class="col-span-1 text-center">数量</div><div class="col-span-2 text-right">単価</div><div class="col-span-2 text-center">${taxLabel}</div><div class="col-span-2 text-right">金額</div>`;
+          container.appendChild(header);
+
+          d.items.forEach((item) => {
+            const div = document.createElement("div");
+            div.id = `item-row-${item.id}`;
+            div.className =
+              "grid grid-cols-12 gap-2 items-center bg-gray-50 p-2 rounded mb-2";
+
+            const isDiscount = !!item.discountType;
+            const readOnly = isDiscount ? "readonly" : "";
+            const style = isDiscount ? "bg-red-50 text-red-700" : "";
+
+            div.innerHTML = `
+        <div class="col-span-5"><input type="text" value="${
+          item.name
+        }" oninput="updateItem(${
+              item.id
+            }, 'name', this.value)" class="w-full border rounded p-2 ${style}" placeholder="品目"></div>
+        <div class="col-span-1"><input type="number" value="${
+          item.quantity
+        }" oninput="updateItem(${
+              item.id
+            }, 'quantity', this.value)" class="w-full border rounded p-2 text-center" ${readOnly}></div>
+        <div class="col-span-2"><input type="number" value="${
+          item.price
+        }" oninput="updateItem(${
+              item.id
+            }, 'price', this.value)" class="w-full border rounded p-2 text-right ${style}" ${
+              item.discountType === "percent" ? "readonly" : ""
+            }></div>
+        <div class="col-span-2 flex justify-center">
+          <select onchange="updateItem(${
+            item.id
+          }, 'taxRate', this.value)" class="border rounded p-2 text-sm">
+            <option value="0.08" ${
+              item.taxRate == 0.08 ? "selected" : ""
+            }>8% (軽)</option>
+            <option value="0.10" ${
+              item.taxRate == 0.1 ? "selected" : ""
+            }>10%</option>
+            <option value="0" ${
+              item.taxRate == 0 ? "selected" : ""
+            }>非課税</option>
+          </select>
+        </div>
+        <div class="col-span-2 flex items-center justify-end gap-2">
+          <span class="font-mono line-total ${
+            isDiscount ? "text-red-600 font-bold" : ""
+          }">${formatCurrency(0)}</span>
+          <button onclick="removeItem(${
+            item.id
+          })" class="text-red-400 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        </div>
+      `;
+            container.appendChild(div);
+          });
+          lucide.createIcons();
+          updateCalculations();
+          return;
+        }
+
+        // スマホ表示：カード型
+        const hint = document.createElement("div");
+        hint.className = "text-xs text-gray-500 px-1 mb-2";
+        hint.textContent =
+          "※スマホは編集優先表示（カード型）です。";
+        container.appendChild(hint);
+
+        d.items.forEach((item) => {
+          const isDiscount = !!item.discountType;
+          const readOnlyQty = isDiscount ? "readonly" : "";
+          const style = isDiscount ? "bg-red-50 text-red-700" : "";
+          const roPrice =
+            item.discountType === "percent" ? "readonly" : "";
+
+          const div = document.createElement("div");
+          div.id = `item-row-${item.id}`;
+          div.className = "item-card";
+
+          div.innerHTML = `
+          <div class="item-actions">
+            <div class="text-sm font-bold ${
+              isDiscount ? "text-red-700" : "text-gray-700"
+            }">
+              ${isDiscount ? "値引き行" : "明細行"} #${item.id}
+            </div>
+            <button onclick="removeItem(${
+              item.id
+            })" class="item-remove-btn" type="button">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              削除
+            </button>
+          </div>
+
+          <div>
+            <div class="item-label">品目名</div>
+            <input type="text" value="${item.name}"
+              oninput="updateItem(${item.id}, 'name', this.value)"
+              class="w-full border rounded p-3 ${style}"
+              placeholder="品目">
+          </div>
+
+          <div class="row">
+            <div>
+              <div class="item-label">数量</div>
+              <input type="number" value="${item.quantity}"
+                oninput="updateItem(${item.id}, 'quantity', this.value)"
+                class="w-full border rounded p-3 text-center"
+                ${readOnlyQty}>
+            </div>
+            <div>
+              <div class="item-label">税率</div>
+              <select onchange="updateItem(${item.id}, 'taxRate', this.value)"
+                class="w-full border rounded p-3">
+                <option value="0.08" ${
+                  item.taxRate == 0.08 ? "selected" : ""
+                }>8% (軽)</option>
+                <option value="0.10" ${
+                  item.taxRate == 0.1 ? "selected" : ""
+                }>10%</option>
+                <option value="0" ${
+                  item.taxRate == 0 ? "selected" : ""
+                }>非課税</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <div class="item-label">単価</div>
+              <input type="number" value="${item.price}"
+                oninput="updateItem(${item.id}, 'price', this.value)"
+                class="w-full border rounded p-3 text-right ${style}"
+                ${roPrice}>
+            </div>
+            <div>
+              <div class="item-label">行合計</div>
+              <div class="w-full border rounded p-3 text-right bg-white font-mono line-total ${
+                isDiscount ? "text-red-600 font-bold" : ""
+              }">
+                ${formatCurrency(0)}
               </div>
             </div>
-            <div class="preview-divider no-print"></div>
-            <div class="mail-page-container p-12 mail-page-2-header">
-               <div class="flex items-center text-xl font-bold text-gray-800 border-b-2 border-gray-200 pb-2 mb-6"><i data-lucide="list" class="w-6 h-6 mr-2"></i>明細</div>
-               <table class="w-full mb-8 border-collapse text-sm border-t border-gray-800">
-                 <thead class="border-b border-gray-800"><tr><th class="py-2 text-left w-5/12">品目名</th><th class="py-2 text-center w-1/12">数量</th><th class="py-2 text-right w-2/12">単価</th><th class="py-2 text-right w-2/12">金額</th><th class="py-2 text-center w-2/12 text-xs">税率</th></tr></thead>
-                 <tbody>${itemsHtml}</tbody>
-               </table>
-               <div class="flex justify-end mb-8">
-                 <div class="w-5/12 border-t-2 border-gray-800 pt-2 space-y-1">
-                   <div class="flex justify-between text-sm"><span>小計(税抜)</span><span>${formatCurrency(
-                       res.net8 + res.net10 + res.net0
-                   )}</span></div>
-                   <div class="bg-gray-50 p-2 rounded my-2 text-xs text-gray-700">
-                     <div class="flex justify-between"><span>10%対象</span><span>${formatCurrency(
-                         res.net10
-                     )}</span></div>
-                     <div class="flex justify-between border-b pb-1 mb-1"><span>消費税(10%)</span><span>${formatCurrency(
-                         res.tax10
-                     )}</span></div>
-                     <div class="flex justify-between"><span>8%対象</span><span>${formatCurrency(
-                         res.net8
-                     )}</span></div>
-                     <div class="flex justify-between"><span>消費税(8%)</span><span>${formatCurrency(
-                         res.tax8
-                     )}</span></div>
-                   </div>
-                   <div class="flex justify-between font-bold text-lg pt-2 border-t border-gray-800"><span>合計</span><span>${formatCurrency(
-                       res.grandTotal
-                   )}</span></div>
-                 </div>
-               </div>
-               <div class="border border-gray-300 rounded p-4"><h3 class="font-bold text-xs text-gray-500 mb-2 border-b pb-1">備考</h3><p class="whitespace-pre-line text-gray-700 text-sm">${
-                   d.notes || ""
-               }</p></div>
+          </div>
+        `;
+          container.appendChild(div);
+        });
+
+        lucide.createIcons();
+        updateCalculations();
+      }
+
+      function updateItem(id, field, val) {
+        const item = getCurrentData().items.find((i) => i.id === id);
+        if (item) {
+          if (field === "taxRate") item[field] = parseFloat(val);
+          else item[field] = val;
+          updateCalculations();
+          saveState();
+        }
+      }
+      function addItem() {
+        const d = getCurrentData();
+        const newId = d.items.length
+          ? Math.max(...d.items.map((i) => i.id)) + 1
+          : 1;
+        const rate = d.items.length
+          ? d.items[d.items.length - 1].taxRate
+          : 0.1;
+        d.items.push({
+          id: newId,
+          name: "",
+          quantity: "1",
+          price: "",
+          taxRate: rate,
+        });
+        renderItems();
+        updateCalculations();
+        saveState();
+      }
+      function addItemWithData(name, price, rate) {
+        const d = getCurrentData();
+        const newId = d.items.length
+          ? Math.max(...d.items.map((i) => i.id)) + 1
+          : 1;
+        d.items.push({
+          id: newId,
+          name,
+          quantity: "1",
+          price,
+          taxRate: rate,
+        });
+        renderItems();
+        updateCalculations();
+        saveState();
+      }
+      function removeItem(id) {
+        const d = getCurrentData();
+        d.items = d.items.filter((i) => i.id !== id);
+        renderItems();
+        updateCalculations();
+        saveState();
+      }
+      function addDynamicDiscountItem() {
+        const p = prompt("値引き(%)を入力", "10");
+        if (p) {
+          const d = getCurrentData();
+          const newId = d.items.length
+            ? Math.max(...d.items.map((i) => i.id)) + 1
+            : 1;
+          d.items.push({
+            id: newId,
+            name: `値引き (${p}%)`,
+            quantity: "1",
+            price: 0,
+            taxRate: 0.1,
+            discountType: "percent",
+            percentRate: parseFloat(p),
+          });
+          renderItems();
+          updateCalculations();
+          saveState();
+        }
+      }
+      function addFixedDiscountItem() {
+        const d = getCurrentData();
+        const newId = d.items.length
+          ? Math.max(...d.items.map((i) => i.id)) + 1
+          : 1;
+        d.items.push({
+          id: newId,
+          name: `値引き`,
+          quantity: "1",
+          price: "",
+          taxRate: 0.1,
+          discountType: "fixed",
+        });
+        renderItems();
+        updateCalculations();
+        saveState();
+      }
+
+      function renderFormValues() {
+        const d = getCurrentData();
+        const type = appState.currentDocType;
+
+        const postalArea = document.getElementById("postalAddressArea");
+        if (type.includes("mail")) {
+          postalArea.classList.remove("hidden");
+          setValue("recipientZipInput", d.recipientZip || "");
+          setValue("recipientAddressInput", d.recipientAddress || "");
+          setValue(
+            "recipientAddress2Input",
+            d.recipientAddress2 || ""
+          );
+          setValue(
+            "mailRecipientNameInput",
+            d.mailRecipientName || ""
+          );
+        } else {
+          postalArea.classList.add("hidden");
+        }
+
+        setText("dateLabelEdit", "発行日");
+        setText(
+          "dueDateLabelEdit",
+          type === "quote" ? "有効期限" : "お支払期限"
+        );
+        document
+          .getElementById("dueDateArea")
+          .classList.toggle(
+            "hidden",
+            type === "receipt" ||
+              type === "receipt_mail" ||
+              type === "delivery"
+          );
+
+        setText("dispSenderName", d.senderName || "---");
+        setText(
+          "dispSenderRegNumber",
+          d.senderRegNumber ? `登録番号: ${d.senderRegNumber}` : ""
+        );
+        setText("dispSenderAddress", d.senderAddress || "");
+        setText("dispSenderTelFax", d.senderTelFax || "");
+
+        const img = document.getElementById("editHankoImg");
+        if (d.hankoImage) {
+          img.src = d.hankoImage;
+          img.classList.remove("hidden");
+        } else {
+          img.classList.add("hidden");
+        }
+
+        setValue("bankInfoInput", d.bankInfo || "");
+        setValue("recipientNameInput", d.recipientName);
+        setValue("honorificInput", d.honorific);
+        setValue("subjectInput", d.subject);
+        setValue("idInput", d.id);
+        setValue("dateInput", d.date);
+        setValue("dueDateInput", d.dueDate);
+        setValue("notesInput", d.notes);
+        setValue("staffMemoInput", d.staffMemo || "");
+      }
+
+      function updatePreview() {
+        const d = getCurrentData();
+        const isCopy = appState.isCopy;
+        const type = appState.currentDocType;
+        const config = DOC_TYPES[type];
+        const res = calculateTotals(d.items, d.taxType);
+
+        const container = document.getElementById("previewView");
+        const isMail = type.includes("mail");
+
+        if (isMail) {
+          container.classList.add(
+            "mode-mail-preview",
+            "bg-gray-100",
+            "p-0"
+          );
+          container.classList.remove("p-12");
+        } else {
+          container.classList.remove(
+            "mode-mail-preview",
+            "bg-gray-100",
+            "p-0"
+          );
+          container.classList.add("p-12");
+        }
+
+        // 明細行HTML生成
+        let itemsHtml = d.items
+          .map((item) => {
+            const qty = Number(item.quantity) || 0;
+            const prc = Number(item.price) || 0;
+            let displayTax =
+              item.taxRate === 0.08
+                ? "8%*"
+                : item.taxRate === 0
+                ? "-"
+                : "10%";
+            let style =
+              item.discountType || prc < 0
+                ? "text-red-600 font-bold"
+                : "";
+            let displayPrc = formatCurrency(prc).replace("¥", "");
+            let displayTot = formatCurrency(qty * prc).replace(
+              "¥",
+              ""
+            );
+            if (
+              prc === 0 &&
+              item.price !== "" &&
+              !item.discountType &&
+              item.price == 0
+            ) {
+              displayPrc = "(サ)";
+              displayTot = "(サ)";
+              displayTax = "-";
+            }
+
+            return `<tr class="border-b border-gray-200">
+        <td class="py-3 pl-2 break-words whitespace-pre-wrap max-w-[250px]">${
+          item.name
+        }</td>
+        <td class="py-3 text-center align-top">${
+          item.discountType ? "" : item.quantity
+        }</td>
+        <td class="py-3 text-right align-top ${style}">${
+              type === "delivery" ? "" : displayPrc
+            }</td>
+        <td class="py-3 text-right align-top ${style}">${
+              type === "delivery" ? "" : displayTot
+            }</td>
+        <td class="py-3 text-center text-xs text-gray-500 align-top">${
+          type === "delivery" ? "" : displayTax
+        }</td>
+      </tr>`;
+          })
+          .join("");
+
+        // 共通ヘッダー
+        const senderHtml = `
+      <div class="font-bold text-lg text-gray-800 mb-1">${d.senderName}</div>
+      <div class="text-gray-600 text-xs mb-1">${
+        d.senderRegNumber ? "登録番号: " + d.senderRegNumber : ""
+      }</div>
+      <div class="text-gray-600 text-xs mb-1">${d.senderAddress}</div>
+      <div class="text-gray-600 text-xs">${d.senderTelFax}</div>
+    `;
+        const hankoHtml = d.hankoImage
+          ? `<img src="${d.hankoImage}" class="w-16 h-16 object-contain hanko-image">`
+          : "";
+
+        // --- 郵送モード ---
+        let html = "";
+        if (isMail) {
+          const mailName = d.mailRecipientName || d.recipientName;
+          const isInv = type === "invoice_mail";
+
+          html = `
+      <div class="mode-receipt-mail">
+        <div class="mail-page-container relative p-0 flex flex-col justify-end">
+          <div class="fold-guide fold-1"></div><div class="fold-guide fold-2"></div>
+          <div class="absolute top-[5mm] left-[20mm] w-[90mm] h-[40mm] flex flex-col justify-center z-10">
+            <div class="text-lg tracking-widest">〒${d.recipientZip || ""}</div>
+            <div class="text-lg">${d.recipientAddress || ""}</div>
+            <div class="text-lg">${d.recipientAddress2 || ""}</div>
+            <div class="mt-2 text-xl font-bold border-b-2 border-gray-400 inline-block pb-1">
+              ${mailName} <span class="text-sm font-normal ml-1">${
+            d.honorific
+          }</span>
             </div>
-          </div>`;
-                } else {
-                    const isQuote = type === "quote";
-                    const isReceipt = type === "receipt";
-                    const isDelivery = type === "delivery";
-                    container.innerHTML = `
-          <div class="doc-page relative text-sm text-gray-800">
+          </div>
+          <div class="w-full px-12 pb-20">
             <div class="flex justify-between items-start border-b-2 border-gray-800 pb-4 mb-8">
-               <div><h1 class="text-3xl font-bold text-gray-900 tracking-widest mb-2">${
-                   config.label
-               }${isCopy ? "（控え）" : ""}</h1></div>
-               <div class="flex justify-end items-center gap-4 text-right"><div>${senderHtml}</div><div class="flex-shrink-0">${hankoHtml}</div></div>
+              <div>
+                <h1 class="text-3xl font-bold text-gray-900 tracking-widest mb-2">${
+                  config.label
+                }${isCopy ? "（控え）" : ""}</h1>
+                <div class="text-gray-500 text-xs">${
+                  isInv ? "INVOICE" : "RECEIPT"
+                }</div>
+              </div>
+              <div class="flex justify-end items-center gap-4 text-right">
+                <div>${senderHtml}</div><div class="flex-shrink-0">${hankoHtml}</div>
+              </div>
             </div>
             <div class="flex justify-between mb-8">
-               <div class="w-1/2 pr-8">
-                 <h2 class="text-xl font-bold mb-2 border-b border-gray-400 inline-block pb-1 w-full">${
-                     d.recipientName
-                 } ${d.honorific}</h2>
-                 <div class="text-md font-bold text-gray-800 border-b border-dotted border-gray-400 inline-block pb-1 mt-2 ${
-                     d.subject ? "" : "hidden"
-                 }">${d.subject}</div>
-               </div>
-               <div class="w-5/12 text-right space-y-2">
-                 <div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500">No.</span><span class="font-mono">${
-                     d.id
-                 }</span></div>
-                 <div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500">発行日</span><span>${d.date.replace(
-                     /-/g,
-                     "/"
-                 )}</span></div>
-                 ${
-                     !isReceipt && !isDelivery
-                         ? `<div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500 font-bold">${
-                               isQuote ? "有効期限" : "お支払期限"
-                           }</span><span class="font-bold">${d.dueDate.replace(
-                               /-/g,
-                               "/"
-                           )}</span></div>`
-                         : ""
-                 }
-               </div>
+              <div class="w-1/2 pr-8">
+                <h2 class="text-xl font-bold mb-2 border-b border-gray-400 inline-block pb-1 w-full">${
+                  d.recipientName
+                } ${d.honorific}</h2>
+                <div class="text-md font-bold text-gray-800 border-b border-dotted border-gray-400 inline-block pb-1 mt-2 ${
+                  d.subject ? "" : "hidden"
+                }">${d.subject}</div>
+              </div>
+              <div class="w-5/12 text-right space-y-2">
+                <div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500">No.</span><span class="font-mono">${
+                  d.id
+                }</span></div>
+                <div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500">発行日</span><span>${d.date.replace(
+                  /-/g,
+                  "/"
+                )}</span></div>
+                ${
+                  isInv
+                    ? `<div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500 font-bold">期限</span><span class="font-bold">${d.dueDate.replace(
+                        /-/g,
+                        "/"
+                      )}</span></div>`
+                    : ""
+                }
+              </div>
             </div>
             ${
-                isReceipt
-                    ? '<div class="mb-6 text-center text-lg font-serif double-border pb-4">上記正に領収いたしました</div>'
-                    : ""
+              !isInv
+                ? '<div class="mb-6 text-center text-lg font-serif double-border pb-4">上記正に領収いたしました</div>'
+                : ""
             }
+            <div class="flex items-end justify-between bg-gray-100 p-4 rounded border border-gray-200 ${
+              isInv ? "" : "double-border-red"
+            }">
+               <span class="text-sm font-bold text-gray-600 mb-1">${
+                 isInv ? "ご請求金額" : "領収金額"
+               }</span>
+               <span class="text-3xl font-bold text-gray-900">${formatCurrency(
+                 res.grandTotal
+               )} <span class="text-sm font-normal text-gray-500">(税込)</span></span>
+            </div>
             ${
-                !isDelivery
-                    ? `<div class="flex items-end justify-between bg-gray-100 p-4 rounded border border-gray-200 mb-8"><span class="text-sm font-bold text-gray-600 mb-1">${
-                          isQuote
-                              ? "御見積金額"
-                              : isReceipt
-                              ? "領収金額"
-                              : "ご請求金額"
-                      }</span><span class="text-3xl font-bold text-gray-900">${formatCurrency(
-                          res.grandTotal
-                      )} <span class="text-sm font-normal text-gray-500">(税込)</span></span></div>`
-                    : ""
-            }
-            
-            <table class="w-full mb-6 border-collapse text-sm border-t border-gray-800">
-               <thead class="border-b border-gray-800"><tr><th class="py-2 text-left w-5/12">品目名</th><th class="py-2 text-center w-1/12">数量</th>${
-                   !isDelivery
-                       ? `<th class="py-2 text-right w-2/12">単価</th><th class="py-2 text-right w-2/12">金額</th><th class="py-2 text-center w-2/12 text-xs">税率</th>`
-                       : ""
-               }</tr></thead>
-               <tbody>${itemsHtml}</tbody>
-            </table>
-            ${
-                !isDelivery
-                    ? `
-            <div class="flex gap-6 justify-end mb-10">
-               ${
-                   type === "invoice"
-                       ? `<div class="w-1/2 border border-gray-300 rounded p-4 break-inside-avoid"><h3 class="font-bold text-xs text-gray-500 mb-2 border-b pb-1">お振込先</h3><p class="whitespace-pre-line text-gray-800 font-mono text-sm">${d.bankInfo}</p></div>`
-                       : `<div class="w-1/2 border border-gray-300 rounded p-4 break-inside-avoid"><h3 class="font-bold text-xs text-gray-500 mb-2 border-b pb-1">備考</h3><p class="whitespace-pre-line text-gray-700 text-sm">${
-                             d.notes || ""
-                         }</p></div>`
-               }
-               <div class="w-5/12 border-t-2 border-gray-800 pt-2 space-y-1">
-                 <div class="flex justify-between text-sm"><span>小計(税抜)</span><span>${formatCurrency(
-                     res.net8 + res.net10 + res.net0
-                 )}</span></div>
-                 <div class="bg-gray-50 p-2 rounded my-2 text-xs text-gray-700">
-                    <div class="flex justify-between"><span>10%対象</span><span>${formatCurrency(
-                        res.net10
-                    )}</span></div>
-                    <div class="flex justify-between"><span>消費税(10%)</span><span>${formatCurrency(
-                        res.tax10
-                    )}</span></div>
-                    <div class="flex justify-between"><span>8%対象</span><span>${formatCurrency(
-                        res.net8
-                    )}</span></div>
-                    <div class="flex justify-between"><span>消費税(8%)</span><span>${formatCurrency(
-                        res.tax8
-                    )}</span></div>
-                 </div>
-                 <div class="flex justify-between font-bold text-lg pt-2 border-t border-gray-800"><span>合計</span><span>${formatCurrency(
-                     res.grandTotal
-                 )}</span></div>
-               </div>
-            </div>`
-                    : ""
-            }
-            ${
-                type === "invoice"
-                    ? `<div class="border border-gray-300 rounded p-4 break-inside-avoid"><h3 class="font-bold text-xs text-gray-500 mb-2 border-b pb-1">備考</h3><p class="whitespace-pre-line text-gray-700 text-sm">${
-                          d.notes || ""
-                      }</p></div>`
-                    : ""
+              isInv
+                ? `<div class="mt-6 border-t border-gray-300 pt-4"><h3 class="font-bold text-xs text-gray-500 mb-1">お振込先</h3><p class="whitespace-pre-line text-gray-800 font-mono text-xs">${d.bankInfo}</p></div>`
+                : ""
             }
           </div>
-        `;
-                }
-                lucide.createIcons();
+        </div>
+        <div class="preview-divider no-print"></div>
+        <div class="mail-page-container p-12 mail-page-2-header">
+           <div class="flex items-center text-xl font-bold text-gray-800 border-b-2 border-gray-200 pb-2 mb-6"><i data-lucide="list" class="w-6 h-6 mr-2"></i>明細</div>
+           <table class="w-full mb-8 border-collapse text-sm border-t border-gray-800">
+            <thead class="border-b border-gray-800"><tr><th class="py-2 text-left w-5/12">品目名</th><th class="py-2 text-center w-1/12">数量</th><th class="py-2 text-right w-2/12">単価</th><th class="py-2 text-right w-2/12">金額</th><th class="py-2 text-center w-2/12 text-xs">税率</th></tr></thead>
+            <tbody>${itemsHtml}</tbody>
+           </table>
+           <div class="flex justify-end mb-8">
+            <div class="w-5/12 border-t-2 border-gray-800 pt-2 space-y-1">
+              <div class="flex justify-between text-sm"><span>小計(税抜)</span><span>${formatCurrency(
+                res.net8 + res.net10 + res.net0
+              )}</span></div>
+              <div class="bg-gray-50 p-2 rounded my-2 text-xs text-gray-700">
+                <div class="flex justify-between"><span>10%対象</span><span>${formatCurrency(
+                  res.net10
+                )}</span></div>
+                <div class="flex justify-between border-b pb-1 mb-1"><span>消費税(10%)</span><span>${formatCurrency(
+                  res.tax10
+                )}</span></div>
+                <div class="flex justify-between"><span>8%対象</span><span>${formatCurrency(
+                  res.net8
+                )}</span></div>
+                <div class="flex justify-between"><span>消費税(8%)</span><span>${formatCurrency(
+                  res.tax8
+                )}</span></div>
+              </div>
+              <div class="flex justify-between font-bold text-lg pt-2 border-t border-gray-800"><span>合計</span><span>${formatCurrency(
+                res.grandTotal
+              )}</span></div>
+            </div>
+           </div>
+           <div class="border border-gray-300 rounded p-4"><h3 class="font-bold text-xs text-gray-500 mb-2 border-b pb-1">備考</h3><p class="whitespace-pre-line text-gray-700 text-sm">${
+             d.notes || ""
+           }</p></div>
+        </div>
+      </div>`;
+        } else {
+          // --- 通常モード ---
+          const isQuote = type === "quote";
+          const isReceipt = type === "receipt";
+          const isDelivery = type === "delivery";
+
+          html = `
+      <div class="doc-page relative text-sm text-gray-800">
+        <div class="flex justify-between items-start border-b-2 border-gray-800 pb-4 mb-8">
+           <div><h1 class="text-3xl font-bold text-gray-900 tracking-widest mb-2">${
+             config.label
+           }${isCopy ? "（控え）" : ""}</h1></div>
+           <div class="flex justify-end items-center gap-4 text-right"><div>${senderHtml}</div><div class="flex-shrink-0">${hankoHtml}</div></div>
+        </div>
+        <div class="flex justify-between mb-8">
+           <div class="w-1/2 pr-8">
+             <h2 class="text-xl font-bold mb-2 border-b border-gray-400 inline-block pb-1 w-full">${
+               d.recipientName
+             } ${d.honorific}</h2>
+             <div class="text-md font-bold text-gray-800 border-b border-dotted border-gray-400 inline-block pb-1 mt-2 ${
+               d.subject ? "" : "hidden"
+             }">${d.subject}</div>
+           </div>
+           <div class="w-5/12 text-right space-y-2">
+             <div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500">No.</span><span class="font-mono">${
+               d.id
+             }</span></div>
+             <div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500">発行日</span><span>${d.date.replace(
+               /-/g,
+               "/"
+             )}</span></div>
+             ${
+               !isReceipt && !isDelivery
+                 ? `<div class="flex justify-between border-b border-dotted border-gray-300 pb-1"><span class="text-gray-500 font-bold">${
+                     isQuote ? "有効期限" : "お支払期限"
+                   }</span><span class="font-bold">${d.dueDate.replace(
+                     /-/g,
+                     "/"
+                   )}</span></div>`
+                 : ""
+             }
+           </div>
+        </div>
+        ${
+          isReceipt
+            ? '<div class="mb-6 text-center text-lg font-serif double-border pb-4">上記正に領収いたしました</div>'
+            : ""
+        }
+        ${
+          !isDelivery
+            ? `<div class="flex items-end justify-between bg-gray-100 p-4 rounded border border-gray-200 mb-8"><span class="text-sm font-bold text-gray-600 mb-1">${
+                isQuote
+                  ? "御見積金額"
+                  : isReceipt
+                  ? "領収金額"
+                  : "ご請求金額"
+              }</span><span class="text-3xl font-bold text-gray-900">${formatCurrency(
+                res.grandTotal
+              )} <span class="text-sm font-normal text-gray-500">(税込)</span></span></div>`
+            : ""
+        }
+
+        <table class="w-full mb-6 border-collapse text-sm border-t border-gray-800">
+           <thead class="border-b border-gray-800"><tr><th class="py-2 text-left w-5/12">品目名</th><th class="py-2 text-center w-1/12">数量</th>${
+             !isDelivery
+               ? `<th class="py-2 text-right w-2/12">単価</th><th class="py-2 text-right w-2/12">金額</th><th class="py-2 text-center w-2/12 text-xs">税率</th>`
+               : ""
+           }</tr></thead>
+           <tbody>${itemsHtml}</tbody>
+        </table>
+        ${
+          !isDelivery
+            ? `
+        <div class="flex gap-6 justify-end mb-10">
+           ${
+             type === "invoice"
+               ? `<div class="w-1/2 border border-gray-300 rounded p-4 break-inside-avoid"><h3 class="font-bold text-xs text-gray-500 mb-2 border-b pb-1">お振込先</h3><p class="whitespace-pre-line text-gray-800 font-mono text-sm">${d.bankInfo}</p></div>`
+               : `<div class="w-1/2 border border-gray-300 rounded p-4 break-inside-avoid"><h3 class="font-bold text-xs text-gray-500 mb-2 border-b pb-1">備考</h3><p class="whitespace-pre-line text-gray-700 text-sm">${
+                   d.notes || ""
+                 }</p></div>`
+           }
+           <div class="w-5/12 border-t-2 border-gray-800 pt-2 space-y-1">
+             <div class="flex justify-between text-sm"><span>小計(税抜)</span><span>${formatCurrency(
+               res.net8 + res.net10 + res.net0
+             )}</span></div>
+             <div class="bg-gray-50 p-2 rounded my-2 text-xs text-gray-700">
+                <div class="flex justify-between"><span>10%対象</span><span>${formatCurrency(
+                  res.net10
+                )}</span></div>
+                <div class="flex justify-between"><span>消費税(10%)</span><span>${formatCurrency(
+                  res.tax10
+                )}</span></div>
+                <div class="flex justify-between"><span>8%対象</span><span>${formatCurrency(
+                  res.net8
+                )}</span></div>
+                <div class="flex justify-between"><span>消費税(8%)</span><span>${formatCurrency(
+                  res.tax8
+                )}</span></div>
+             </div>
+             <div class="flex justify-between font-bold text-lg pt-2 border-t border-gray-800"><span>合計</span><span>${formatCurrency(
+               res.grandTotal
+             )}</span></div>
+           </div>
+        </div>`
+            : ""
+        }
+        ${
+          type === "invoice"
+            ? `<div class="border border-gray-300 rounded p-4 break-inside-avoid"><h3 class="font-bold text-xs text-gray-500 mb-2 border-b pb-1">備考</h3><p class="whitespace-pre-line text-gray-700 text-sm">${
+                d.notes || ""
+              }</p></div>`
+            : ""
+        }
+      </div>
+    `;
+        }
+
+        if (isMobileView()) {
+          container.innerHTML = `<div class="preview-scale">${html}</div>`;
+        } else {
+          container.innerHTML = html;
+        }
+
+        lucide.createIcons();
+      }
+
+      // --- その他UI操作 ---
+      document
+        .getElementById("togglePreviewBtn")
+        .addEventListener("click", () => {
+          appState.isPreview = !appState.isPreview;
+          document
+            .getElementById("editorView")
+            .classList.toggle("hidden");
+          document
+            .getElementById("previewView")
+            .classList.toggle("hidden");
+          const btn = document.getElementById("togglePreviewBtn");
+          if (appState.isPreview) {
+            btn.textContent = "編集に戻る";
+            btn.classList.replace("bg-blue-600", "bg-gray-200");
+            btn.classList.replace("text-white", "text-gray-700");
+          } else {
+            btn.textContent = "プレビュー確認";
+            btn.classList.replace("bg-gray-200", "bg-blue-600");
+            btn.classList.replace("text-gray-700", "text-white");
+          }
+        });
+
+      document
+        .getElementById("printBtn")
+        .addEventListener("click", () => {
+          if (!appState.isPreview)
+            document.getElementById("togglePreviewBtn").click();
+          updateCalculations();
+
+          const originalTitle = document.title;
+          document.title = generateFileName("pdf");
+
+          setTimeout(() => {
+            window.print();
+            document.title = originalTitle;
+          }, 300);
+        });
+
+      async function downloadData() {
+        const fileName = generateFileName("json");
+        const jsonStr = JSON.stringify(appState, null, 2);
+
+        try {
+          if (window.showSaveFilePicker) {
+            const handle = await window.showSaveFilePicker({
+              suggestedName: fileName,
+              types: [
+                {
+                  description: "JSON File",
+                  accept: { "application/json": [".json"] },
+                },
+              ],
+            });
+            const writable = await handle.createWritable();
+            await writable.write(jsonStr);
+            await writable.close();
+            return;
+          }
+        } catch (err) {
+          if (err.name !== "AbortError") console.error(err);
+          return;
+        }
+
+        const blob = new Blob([jsonStr], {
+          type: "application/json",
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function uploadData(input) {
+        if (!input.files || !input.files[0]) return;
+        const file = input.files[0];
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const imported = JSON.parse(e.target.result);
+
+            // 旧形式・新形式どちらでも受け取れるように
+            if (imported.docData) {
+              appState = {
+                ...appState,
+                ...imported,
+              };
+            } else {
+              appState.docData = {
+                ...createInitialDocData(),
+                ...imported,
+              };
             }
 
-            document
-                .getElementById("togglePreviewBtn")
-                .addEventListener("click", () => {
-                    appState.isPreview = !appState.isPreview;
-                    document
-                        .getElementById("editorView")
-                        .classList.toggle("hidden");
-                    document
-                        .getElementById("previewView")
-                        .classList.toggle("hidden");
-                    // プレビューコンテナの表示切り替え（スマホ向け）
-                    document
-                        .getElementById("previewContainerWrapper")
-                        .classList.toggle(
-                            "hidden",
-                            !appState.isPreview && window.innerWidth > 768
-                        );
+            // チェックボックス・ラジオ反映
+            const check = document.getElementById("isCopyCheck");
+            if (check) check.checked = !!appState.isCopy;
 
-                    const btn = document.getElementById("togglePreviewBtn");
-                    if (appState.isPreview) {
-                        btn.textContent = "編集に戻る";
-                        btn.classList.replace("bg-blue-600", "bg-gray-200");
-                        btn.classList.replace("text-white", "text-gray-700");
-                    } else {
-                        btn.textContent = "プレビュー切替";
-                        btn.classList.replace("bg-gray-200", "bg-blue-600");
-                        btn.classList.replace("text-gray-700", "text-white");
-                    }
-                });
-
-            document
-                .getElementById("printBtn")
-                .addEventListener("click", () => {
-                    // 印刷時はプレビューを表示状態にする
-                    if (!appState.isPreview) {
-                        if (window.innerWidth > 768) {
-                            // PCならトグルボタンを押して切り替え
-                            document.getElementById("togglePreviewBtn").click();
-                        } else {
-                            // スマホなら強制表示（ただしエディタも消えるので注意）
-                            appState.isPreview = true;
-                            document
-                                .getElementById("previewView")
-                                .classList.remove("hidden");
-                            document
-                                .getElementById("previewContainerWrapper")
-                                .classList.remove("hidden");
-                        }
-                    }
-                    updateCalculations();
-
-                    const originalTitle = document.title;
-                    document.title = generateFileName("pdf");
-
-                    setTimeout(() => {
-                        window.print();
-                        document.title = originalTitle;
-                    }, 300);
-                });
-
-            async function downloadData() {
-                const fileName = generateFileName("json");
-                const jsonStr = JSON.stringify(appState, null, 2);
-                try {
-                    if (window.showSaveFilePicker) {
-                        const handle = await window.showSaveFilePicker({
-                            suggestedName: fileName,
-                            types: [
-                                {
-                                    description: "JSON File",
-                                    accept: { "application/json": [".json"] },
-                                },
-                            ],
-                        });
-                        const writable = await handle.createWritable();
-                        await writable.write(jsonStr);
-                        await writable.close();
-                        return;
-                    }
-                } catch (err) {
-                    if (err.name !== "AbortError") console.error(err);
-                    return;
-                }
-                const blob = new Blob([jsonStr], { type: "application/json" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = fileName;
-                a.click();
-                URL.revokeObjectURL(url);
+            const radios = document.getElementsByName("taxType");
+            for (const r of radios) {
+              if (r.value === appState.docData.taxType) r.checked = true;
             }
 
-            function uploadData(input) {
-                if (!input.files[0]) return;
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    try {
-                        const parsed = JSON.parse(e.target.result);
-                        if (parsed.docData)
-                            appState = { ...appState, ...parsed };
-                        renderFormValues();
-                        renderItems();
-                        updateCalculations();
-                        updatePreview();
-                    } catch (e) {
-                        alert("読み込みエラー");
-                    }
-                };
-                reader.readAsText(input.files[0]);
-            }
+            renderDocTypeTabs();
+            renderSenderButtons();
+            renderFormValues();
+            renderItems();
+            updateCalculations();
+            updatePreview();
+            saveState();
 
-            function resetAllData() {
-                if (confirm("入力内容を初期化しますか？")) {
-                    appState.docData = createInitialDocData();
-                    const currentSenderIdx = appConfig.senders.findIndex(
-                        (s) => s.name === appState.docData.senderName
-                    );
-                    if (currentSenderIdx >= 0)
-                        applySenderData(currentSenderIdx);
-                    else if (appConfig.senders.length > 0) applySenderData(0);
+            alert("データを読み込みました");
+          } catch (err) {
+            console.error(err);
+            alert("JSONファイルの形式が正しくありません");
+          }
+        };
+        reader.readAsText(file, "utf-8");
+      }
 
-                    renderFormValues();
-                    renderItems();
-                    updateCalculations();
-                    updatePreview();
-                }
-            }
+      function resetAllData() {
+        if (!confirm("入力内容をすべて初期化しますか？")) return;
+        appState.docData = createInitialDocData();
+        appState.currentDocType = "invoice";
+        appState.isCopy = false;
+        const check = document.getElementById("isCopyCheck");
+        if (check) check.checked = false;
+        renderDocTypeTabs();
+        renderSenderButtons();
+        renderFormValues();
+        renderItems();
+        updateCalculations();
+        updatePreview();
+        saveState();
+      }
 
-            function setupDragAndDrop() {
-                const ol = document.getElementById("dragOverlay");
-                let c = 0;
-                window.addEventListener("dragenter", (e) => {
-                    e.preventDefault();
-                    c++;
-                    ol.classList.add("active");
-                });
-                window.addEventListener("dragleave", (e) => {
-                    e.preventDefault();
-                    c--;
-                    if (c === 0) ol.classList.remove("active");
-                });
-                window.addEventListener("dragover", (e) => e.preventDefault());
-                window.addEventListener("drop", (e) => {
-                    e.preventDefault();
-                    c = 0;
-                    ol.classList.remove("active");
-                    if (e.dataTransfer.files.length) {
-                        const reader = new FileReader();
-                        reader.onload = (ev) => {
-                            try {
-                                const parsed = JSON.parse(ev.target.result);
-                                if (parsed.docData)
-                                    appState = { ...appState, ...parsed };
-                                renderFormValues();
-                                renderItems();
-                                updateCalculations();
-                                updatePreview();
-                            } catch (err) {
-                                alert("エラー");
-                            }
-                        };
-                        reader.readAsText(e.dataTransfer.files[0]);
-                    }
-                });
-            }
+      function setupDragAndDrop() {
+        const overlay = document.getElementById("dragOverlay");
 
-            function setText(id, t) {
-                const el = document.getElementById(id);
-                if (el) el.textContent = t;
-            }
-            function setValue(id, v) {
-                const el = document.getElementById(id);
-                if (el) el.value = v;
-            }
-            function addRecipientText(t) {
-                const el = document.getElementById("recipientNameInput");
-                el.value += t;
-                updateCurrentData("recipientName", el.value);
-            }
-            function setDueDate(t) {
-                const d = new Date(getCurrentData().date);
-                if (t === "2weeks") d.setDate(d.getDate() + 14);
-                if (t === "nextMonthEnd") {
-                    d.setMonth(d.getMonth() + 2);
-                    d.setDate(0);
-                }
-                updateCurrentData("dueDate", d.toISOString().split("T")[0]);
-                renderFormValues();
-            }
-            function formatCurrency(n) {
-                return new Intl.NumberFormat("ja-JP", {
-                    style: "currency",
-                    currency: "JPY",
-                }).format(n);
-            }
-        </script>
-    </body>
+        window.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          overlay.classList.add("active");
+        });
+
+        window.addEventListener("dragleave", (e) => {
+          if (e.target === document.body || e.target === overlay) {
+            overlay.classList.remove("active");
+          }
+        });
+
+        window.addEventListener("drop", (e) => {
+          e.preventDefault();
+          overlay.classList.remove("active");
+          if (!e.dataTransfer.files || !e.dataTransfer.files[0]) return;
+          const input = document.getElementById("fileInput");
+          input.files = e.dataTransfer.files;
+          uploadData(input);
+        });
+      }
+    </script>
+  </body>
 </html>
